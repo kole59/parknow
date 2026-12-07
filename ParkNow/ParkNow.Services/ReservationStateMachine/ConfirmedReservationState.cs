@@ -1,3 +1,4 @@
+using ParkNow.Services.Formatting;
 using Microsoft.EntityFrameworkCore;
 using ParkNow.Model.Constants;
 using ParkNow.Model.Enums;
@@ -59,12 +60,12 @@ public class ConfirmedReservationState : BaseReservationState
             payment.Status = decision.Amount >= amountPaid ? PaymentStatus.Refunded : PaymentStatus.PartiallyRefunded;
 
             AddNotification(reservation, NotificationType.RefundIssued, "Povrat novca",
-                $"Za rezervaciju {reservation.Code} vraćeno je {decision.Amount:0.00} KM ({decision.Percent}%). Novac stiže na karticu u roku od 5 do 10 radnih dana.");
+                $"Za rezervaciju {reservation.Code} vraćeno je {BsFormat.Money(decision.Amount)} ({decision.Percent}%). Novac stiže na karticu u roku od 5 do 10 radnih dana.");
             await Realtime.AdminNotifications.AddAsync(_deps.DbContext, NotificationType.RefundIssued, "Novi povrat novca",
-                $"Rezervacija {reservation.Code}: vraćeno {decision.Amount:0.00} KM ({decision.Percent}%). Razlog: {reason}", reservation.Id, cancellationToken);
+                $"Rezervacija {reservation.Code}: vraćeno {BsFormat.Money(decision.Amount)} ({decision.Percent}%). Razlog: {reason}", reservation.Id, cancellationToken);
         }
 
-        var refundText = decision.Amount > 0 ? $"Povrat: {decision.Amount:0.00} KM." : "Bez povrata novca.";
+        var refundText = decision.Amount > 0 ? $"Povrat: {BsFormat.Money(decision.Amount)}." : "Bez povrata novca.";
         await TransitionAsync(reservation, ReservationStatusCode.Cancelled, actor, reason,
             NotificationType.ReservationCancelled,
             "Rezervacija otkazana",
