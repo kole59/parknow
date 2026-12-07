@@ -1,0 +1,86 @@
+name: parknow
+
+services:
+  parknow-sql:
+    image: mcr.microsoft.com/mssql/server:2022-CU27-ubuntu-22.04
+    container_name: parknow-sql
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${SQL_SA_PASSWORD}
+    ports:
+      - "1435:1433"
+    volumes:
+      - parknow-sql-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q \"SELECT 1\" || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    networks:
+      - parknow-net
+
+  parknow-rabbitmq:
+    image: rabbitmq:4.2.9-management
+    container_name: parknow-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RabbitMQ__Username}
+      RABBITMQ_DEFAULT_PASS: ${RabbitMQ__Password}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    networks:
+      - parknow-net
+
+  parknow-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: parknow-api
+    env_file: .env
+    environment:
+      DB_HOST: parknow-sql
+      DB_PORT: "1433"
+      RabbitMQ__Host: parknow-rabbitmq
+      RabbitMQ__Port: "5672"
+    ports:
+      - "${API_PORT}:5121"
+    volumes:
+      - parknow-api-logs:/app/logs
+    depends_on:
+      parknow-sql:
+        condition: service_healthy
+      parknow-rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - parknow-net
+
+  parknow-worker:
+    build:
+      context: .
+      dockerfile: ParkNow.Worker/Dockerfile
+    container_name: parknow-worker
+    env_file: .env
+    environment:
+      RabbitMQ__Host: parknow-rabbitmq
+      RabbitMQ__Port: "5672"
+    depends_on:
+      parknow-rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - parknow-net
+
+volumes:
+  parknow-sql-data:
+  parknow-api-logs:
+
+networks:
+  parknow-net:
+    driver: bridge
