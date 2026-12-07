@@ -16,6 +16,8 @@ using ParkNow.Services.Messaging;
 using ParkNow.Services.Options;
 using ParkNow.Services.Payments;
 using ParkNow.Services.Pricing;
+using ParkNow.Services.Realtime;
+using ParkNow.Model.Responses;
 using ParkNow.Services.Reservations;
 using ParkNow.Services.ReservationStateMachine;
 using ParkNow.Services.Validators;
@@ -64,6 +66,11 @@ public sealed class ReservationTestHost : IDisposable
         services.AddScoped<IEventService, EventService>();
         services.AddScoped<IPromoCodeService, PromoCodeService>();
         services.AddScoped<ISubscriptionService, SubscriptionService>();
+        services.AddSingleton(Realtime);
+        services.AddSingleton<IRealtimeNotifier>(Realtime);
+        services.AddScoped<RealtimeDispatcher>();
+        services.AddScoped<INotificationService, NotificationService>();
+        services.AddScoped<IAnnouncementService, AnnouncementService>();
         services.AddScoped<IPaymentService, PaymentService>();
 
         _root = services.BuildServiceProvider();
@@ -76,6 +83,12 @@ public sealed class ReservationTestHost : IDisposable
     public FakePaymentGateway Gateway { get; } = new();
 
     public FakePublisher Publisher { get; } = new();
+
+    public FakeRealtimeNotifier Realtime { get; } = new();
+
+    public INotificationService Notifications => _scope.ServiceProvider.GetRequiredService<INotificationService>();
+
+    public IAnnouncementService Announcements => _scope.ServiceProvider.GetRequiredService<IAnnouncementService>();
 
     public ParkNowDbContext Db => _scope.ServiceProvider.GetRequiredService<ParkNowDbContext>();
 
@@ -185,6 +198,41 @@ public class FakePublisher : IMessagePublisher
     public Task PublishAsync<T>(T message, CancellationToken cancellationToken = default) where T : class
     {
         Messages.Add(message);
+        return Task.CompletedTask;
+    }
+}
+
+public class FakeRealtimeNotifier : IRealtimeNotifier
+{
+    public List<(int UserId, NotificationResponse Notification)> Notifications { get; } = new();
+
+    public List<ReservationStatusChangedEvent> StatusChanges { get; } = new();
+
+    public List<ParkingAvailabilityChangedEvent> Availability { get; } = new();
+
+    public List<AdminDashboardChangedEvent> Dashboard { get; } = new();
+
+    public Task NotificationAsync(int userId, NotificationResponse notification, CancellationToken cancellationToken = default)
+    {
+        Notifications.Add((userId, notification));
+        return Task.CompletedTask;
+    }
+
+    public Task ReservationStatusChangedAsync(ReservationStatusChangedEvent change, CancellationToken cancellationToken = default)
+    {
+        StatusChanges.Add(change);
+        return Task.CompletedTask;
+    }
+
+    public Task ParkingAvailabilityChangedAsync(ParkingAvailabilityChangedEvent change, CancellationToken cancellationToken = default)
+    {
+        Availability.Add(change);
+        return Task.CompletedTask;
+    }
+
+    public Task AdminDashboardChangedAsync(AdminDashboardChangedEvent change, CancellationToken cancellationToken = default)
+    {
+        Dashboard.Add(change);
         return Task.CompletedTask;
     }
 }

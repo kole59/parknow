@@ -60,6 +60,8 @@ public class ConfirmedReservationState : BaseReservationState
 
             AddNotification(reservation, NotificationType.RefundIssued, "Povrat novca",
                 $"Za rezervaciju {reservation.Code} vraćeno je {decision.Amount:0.00} KM ({decision.Percent}%). Novac stiže na karticu u roku od 5 do 10 radnih dana.");
+            await Realtime.AdminNotifications.AddAsync(_deps.DbContext, NotificationType.RefundIssued, "Novi povrat novca",
+                $"Rezervacija {reservation.Code}: vraćeno {decision.Amount:0.00} KM ({decision.Percent}%). Razlog: {reason}", reservation.Id, cancellationToken);
         }
 
         var refundText = decision.Amount > 0 ? $"Povrat: {decision.Amount:0.00} KM." : "Bez povrata novca.";

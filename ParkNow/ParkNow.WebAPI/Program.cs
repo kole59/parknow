@@ -21,11 +21,15 @@ using ParkNow.Services.Mapping;
 using ParkNow.Services.Messaging;
 using ParkNow.Services.Options;
 using ParkNow.Services.Payments;
+using ParkNow.Services.Realtime;
 using ParkNow.Services.Reservations;
 using ParkNow.Services.ReservationStateMachine;
 using ParkNow.Services.Validators;
 using ParkNow.WebAPI;
 using ParkNow.WebAPI.BackgroundServices;
+using ParkNow.WebAPI.Hubs;
+using Microsoft.AspNetCore.SignalR;
+using ParkNow.Model.Constants;
 using ParkNow.WebAPI.Extensions;
 using ParkNow.WebAPI.Filters;
 using ParkNow.WebAPI.Services;
@@ -107,7 +111,15 @@ try
     builder.Services.AddScoped<IEventService, EventService>();
     builder.Services.AddScoped<ISubscriptionService, SubscriptionService>();
     builder.Services.AddScoped<IPaymentService, PaymentService>();
+    builder.Services.AddScoped<INotificationService, NotificationService>();
+    builder.Services.AddScoped<IAnnouncementService, AnnouncementService>();
     builder.Services.AddHostedService<ReservationLifecycleService>();
+
+    // Real-time notifications (SignalR)
+    builder.Services.AddSignalR();
+    builder.Services.AddSingleton<IUserIdProvider, ClaimUserIdProvider>();
+    builder.Services.AddSingleton<IRealtimeNotifier, SignalRRealtimeNotifier>();
+    builder.Services.AddScoped<RealtimeDispatcher>();
 
     // Geocoding (Nominatim) through IHttpClientFactory
     builder.Services.Configure<GeocodingOptions>(configuration.GetSection(GeocodingOptions.SectionName));
@@ -168,6 +180,18 @@ try
             };
             options.Events = new JwtBearerEvents
             {
+                // SignalR cannot send headers on WebSockets: the token comes as access_token, accepted only on the hub path.
+                OnMessageReceived = context =>
+                {
+                    var accessToken = context.Request.Query["access_token"];
+                    if (!string.IsNullOrEmpty(accessToken) && context.HttpContext.Request.Path.StartsWithSegments(HubEvents.HubPath))
+                    {
+                        context.Token = accessToken;
+                    }
+
+                    return Task.CompletedTask;
+                },
+
                 // Tokens of signed-out sessions are rejected even before they expire.
                 OnTokenValidated = async context =>
                 {
@@ -241,6 +265,7 @@ try
     app.UseAuthorization();
 
     app.MapControllers();
+    app.MapHub<NotificationHub>(HubEvents.HubPath);
     app.MapHealthChecks("/health").AllowAnonymous();
 
     await app.RunAsync();

@@ -14,6 +14,7 @@ using ParkNow.Model.SearchObjects;
 using ParkNow.Services.Database;
 using ParkNow.Services.Messaging;
 using ParkNow.Services.Payments;
+using ParkNow.Services.Realtime;
 
 namespace ParkNow.Services;
 
@@ -29,6 +30,7 @@ public class PaymentService : BaseReadService<Payment, PaymentResponse, PaymentS
     private readonly ISubscriptionService _subscriptions;
     private readonly IMessagePublisher _publisher;
     private readonly ILogger<PaymentService> _logger;
+    private readonly RealtimeDispatcher _realtime;
 
     public PaymentService(
         ParkNowDbContext dbContext,
@@ -38,9 +40,11 @@ public class PaymentService : BaseReadService<Payment, PaymentResponse, PaymentS
         IReservationService reservations,
         ISubscriptionService subscriptions,
         IMessagePublisher publisher,
-        ILogger<PaymentService> logger)
+        ILogger<PaymentService> logger,
+        RealtimeDispatcher realtime)
         : base(dbContext, mapper)
     {
+        _realtime = realtime;
         _currentUser = currentUser;
         _gateway = gateway;
         _reservations = reservations;
@@ -323,6 +327,7 @@ public class PaymentService : BaseReadService<Payment, PaymentResponse, PaymentS
             // The webhook and Verify confirmed at the same moment; the other one wins and this call has nothing to do.
             _logger.LogInformation("Payment {PaymentId} is being confirmed by a parallel request", paymentId);
             _dbContext.ChangeTracker.Clear();
+            _dbContext.DiscardSavedNotifications();
             return;
         }
 
@@ -332,6 +337,9 @@ public class PaymentService : BaseReadService<Payment, PaymentResponse, PaymentS
         {
             await _reservations.PublishStatusChangedAsync(payment.ReservationId!.Value, reservationOldStatus, cancellationToken);
         }
+
+        await _realtime.FlushNotificationsAsync(cancellationToken);
+        await _realtime.AdminDashboardAsync(lateRefund.HasValue ? "refund" : "payment", cancellationToken);
 
         if (lateRefund.HasValue)
         {
@@ -372,6 +380,8 @@ public class PaymentService : BaseReadService<Payment, PaymentResponse, PaymentS
             Title = "Povrat novca",
             Body = $"Plaćanje za rezervaciju {reservation.Code} je stiglo nakon isteka roka, pa je cijeli iznos ({amount:0.00} KM) vraćen."
         });
+        await AdminNotifications.AddAsync(_dbContext, NotificationType.RefundIssued, "Automatski povrat novca",
+            $"Plaćanje za rezervaciju {reservation.Code} stiglo je nakon isteka roka; vraćeno {amount:0.00} KM.", reservation.Id, cancellationToken);
         await _dbContext.SaveChangesAsync(cancellationToken);
         return amount;
     }
@@ -396,8 +406,12 @@ public class PaymentService : BaseReadService<Payment, PaymentResponse, PaymentS
                 ? $"Plaćanje za rezervaciju {payment.Reservation.Code} nije uspjelo ({message}). Možete pokušati ponovo do isteka roka."
                 : $"Plaćanje pretplate nije uspjelo ({message}). Možete pokušati ponovo."
         });
+        await AdminNotifications.AddAsync(_dbContext, NotificationType.PaymentFailed, "Neuspjelo plaćanje",
+            $"{(payment.Reservation != null ? "Rezervacija " + payment.Reservation.Code : "Pretplata")}: {message}", payment.ReservationId, cancellationToken);
         await _dbContext.SaveChangesAsync(cancellationToken);
         _logger.LogInformation("Payment {PaymentId} failed: {Message}", paymentId, message);
+        await _realtime.FlushNotificationsAsync(cancellationToken);
+        await _realtime.AdminDashboardAsync("paymentFailed", cancellationToken);
     }
 
     private async Task UpdateRefundsAsync(GatewayWebhookEvent stripeEvent, CancellationToken cancellationToken)

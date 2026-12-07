@@ -139,6 +139,13 @@ Gradovi, zone, tipovi vozila, statusi rezervacija i planovi pretplate imaju CRUD
 - Pretplate: `POST /Subscriptions` (plan + parking ili zona) pravi pretplatu koja čeka plaćanje, plaća se istim tokom, a nakon potvrde važi od tog trenutka (ili od kraja trenutne pretplate, kod obnove) onoliko dana koliko plan traje. Plaćena pretplata se ne otkazuje nego ističe.
 - `GET /Payments` i `GET /Subscriptions`: korisnik vidi svoje, administrator sve.
 
+## Notifikacije u realnom vremenu i obavijesti
+
+- SignalR hub `/hubs/notifications` (JWT kao `access_token` u query stringu, samo za ovu putanju). Događaji: `NotificationReceived` (vlasniku), `ReservationStatusChanged` (vlasniku, onima koji prate rezervaciju i administratorima), `ParkingAvailabilityChanged` (svima), `AdminDashboardChanged` (administratorima). Jedini poziv sa klijenta je `WatchReservation(id)`, uz provjeru da je korisnik vlasnik ili administrator.
+- Događaji se šalju tek nakon uspješnog commita, pa poništena promjena (npr. odbijen povrat) nikad ne stigne do aplikacije.
+- `GET /Notifications` (samo vlastite, filter `isRead`), `GET /Notifications/UnreadCount`, `PUT /Notifications/{id}/MarkAsRead`, `PUT /Notifications/MarkAllAsRead`. Administratori u istom inboxu dobijaju povrate novca i neuspjela plaćanja.
+- Obavijesti (`/Announcements`, slika na `/Announcements/{id}/Image`): administrator objavljuje naslov, tekst, sliku i opcionalno grad; objava šalje notifikaciju korisnicima tog grada (ili svima). Mobilna aplikacija koristi `forCityId` za obavijesti svog grada i one za sve.
+
 ## Seed podaci
 
 Baza `230104` se kreira i puni pri prvom pokretanju API-ja (migracije `InitialCreate` i `SeedPriceFix`):

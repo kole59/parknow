@@ -105,5 +105,13 @@ public static class MappingConfig
             .Map(d => d.ZoneName, s => s.Zone != null ? s.Zone.Name : null)
             .Map(d => d.CityName, s => s.Parking != null ? s.Parking.City.Name : s.Zone != null ? s.Zone.City.Name : string.Empty)
             .Ignore(d => d.CanPay, d => d.CanRenew);
+
+        // Notifications and announcements
+        config.NewConfig<Announcement, AnnouncementResponse>()
+            .Map(d => d.CityName, s => s.City != null ? s.City.Name : null)
+            .Map(d => d.CreatedByName, s => s.CreatedByUser.FirstName + " " + s.CreatedByUser.LastName)
+            .Map(d => d.HasImage, s => s.Image != null && s.Image.Length > 0);
+        config.NewConfig<AnnouncementUpsertRequest, Announcement>()
+            .Ignore(d => d.Image, d => d.ImageMimeType, d => d.PublishedAt, d => d.CreatedByUserId);
     }
 }
