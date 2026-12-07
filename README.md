@@ -91,7 +91,7 @@ Na stranici [Releases](https://github.com/kole59/parknow/releases) su gotove ver
 - `parknow-mobile.apk`: u Android emulatoru (AVD) obrisati staru verziju aplikacije, pa APK prevući u prozor emulatora. Aplikacija se spaja na `http://10.0.2.2:5121/`, odnosno na API pokrenut na istom računaru.
 - `parknow-desktop-windows.zip`: raspakovati i pokrenuti `parknow_desktop.exe`. Aplikacija se spaja na `http://localhost:5121/`.
 
-Oba fajla pravi GitHub Actions (`.github/workflows/build-apps.yml`) za svaki tag `v*`.
+Oba fajla pravi GitHub Actions (`.github/workflows/build-apps.yml`) i sam ih kači na svaki objavljeni release.
 
 ### Testovi
 
