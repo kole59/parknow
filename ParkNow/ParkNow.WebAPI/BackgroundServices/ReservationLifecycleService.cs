@@ -6,7 +6,7 @@ namespace ParkNow.WebAPI.BackgroundServices;
 
 /// <summary>
 /// Runs every Reservations__LifecycleIntervalSeconds: expires unpaid reservations after the payment deadline,
-/// completes paid ones after their end time and sends the "ending soon" notification.
+/// completes paid ones after their end time, sends the "ending soon" notification and expires subscriptions.
 /// Each reservation changes in its own transaction through the state machine, with an audit row.
 /// </summary>
 public class ReservationLifecycleService : BackgroundService
@@ -45,6 +45,14 @@ public class ReservationLifecycleService : BackgroundService
         var expired = await RunAsync((s, ct) => s.ExpireOverdueAsync(ct), cancellationToken);
         var completed = await RunAsync((s, ct) => s.CompleteFinishedAsync(ct), cancellationToken);
         var endingSoon = await RunAsync((s, ct) => s.NotifyEndingSoonAsync(ct), cancellationToken);
+        using (var scope = _scopeFactory.CreateScope())
+        {
+            var subscriptions = await scope.ServiceProvider.GetRequiredService<ISubscriptionService>().ExpireAsync(cancellationToken);
+            if (subscriptions > 0)
+            {
+                _logger.LogInformation("Subscriptions expired: {Count}", subscriptions);
+            }
+        }
 
         if (expired + completed + endingSoon > 0)
         {

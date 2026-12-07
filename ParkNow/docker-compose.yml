@@ -48,10 +48,13 @@ services:
       DB_PORT: "1433"
       RabbitMQ__Host: parknow-rabbitmq
       RabbitMQ__Port: "5672"
+      # Signing secret written by parknow-stripe-cli (used when Stripe__WebhookSecret in .env is empty).
+      Stripe__WebhookSecretFile: /stripe/webhook-secret
     ports:
       - "${API_PORT}:5121"
     volumes:
       - parknow-api-logs:/app/logs
+      - parknow-stripe:/stripe:ro
     depends_on:
       parknow-sql:
         condition: service_healthy
@@ -77,9 +80,31 @@ services:
     networks:
       - parknow-net
 
+  # Forwards Stripe sandbox webhooks to the API. First writes the signing secret to the shared volume.
+  parknow-stripe-cli:
+    image: stripe/stripe-cli:v1.56.0
+    container_name: parknow-stripe-cli
+    environment:
+      STRIPE_API_KEY: ${Stripe__SecretKey}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        stripe listen --skip-update --print-secret > /stripe/webhook-secret &&
+        exec stripe listen --skip-update
+        --events payment_intent.succeeded,payment_intent.payment_failed,charge.refunded,refund.updated
+        --forward-to parknow-api:5121/Payments/Webhook
+    volumes:
+      - parknow-stripe:/stripe
+    depends_on:
+      - parknow-api
+    restart: unless-stopped
+    networks:
+      - parknow-net
+
 volumes:
   parknow-sql-data:
   parknow-api-logs:
+  parknow-stripe:
 
 networks:
   parknow-net:

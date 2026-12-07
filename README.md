@@ -101,7 +101,7 @@ Ostali seed korisnici (npr. `amina.hodzic`, `lejla.kovacevic`) također imaju lo
 - `POST /Access/Login` vraća access token (JWT, 15 min) i refresh token (7 dana). Polje `client` (`desktop` ili `mobile`) provjerava ulogu: desktop prima samo administratore.
 - `POST /Access/Refresh` mijenja refresh token novim (stari postaje nevažeći), `POST /Access/Logout` poništava i access i refresh token na serveru.
 - `POST /Access/ForgotPassword` šalje 6-cifreni kod (važi 15 minuta) preko RabbitMQ-a, a Worker ga šalje e-mailom; `POST /Access/ResetPassword` postavlja novu lozinku.
-- Izuzeci od `[Authorize]`: login, registracija, refresh, zaboravljena i reset lozinke (ograničeni na 20 zahtjeva u minuti po IP adresi) `GET /Cities` (lista gradova za registraciju prije prijave) i `/health`. U fazi 6 dodaje se Stripe webhook zaštićen potpisom.
+- Izuzeci od `[Authorize]`: login, registracija, refresh, zaboravljena i reset lozinke (ograničeni na 20 zahtjeva u minuti po IP adresi) `GET /Cities` (lista gradova za registraciju prije prijave), `/health` i `POST /Payments/Webhook`. Webhook zove Stripe, pa umjesto JWT-a odbija svaki zahtjev bez ispravnog `Stripe-Signature` potpisa.
 - Admin endpointi (`/Users`, `/Roles`) vraćaju 403 za korisnika bez uloge Admin; vlastiti profil je na `/Users/Me`.
 
 ## Referentni podaci
@@ -121,11 +121,23 @@ Gradovi, zone, tipovi vozila, statusi rezervacija i planovi pretplate imaju CRUD
 - Statusi: **Na čekanju → Potvrđeno → Završeno**, a **Otkazano** je dostupno iz prva dva. Logika je u `ReservationStateMachine/`: svako stanje dozvoljava samo svoje akcije, a nedozvoljena vraća 400 (npr. "Rezervacija u statusu Završeno se ne može otkazati."). Svaka promjena upisuje audit (stari i novi status, ko, kada, razlog) i notifikaciju, u jednoj transakciji.
 - `POST /Reservations/Quote` daje razradu cijene (tarife, popust pretplate, promo kod, ukupno). `POST /Reservations` (uloga User) pravi rezervaciju na čekanju; cijenu računa server, a mjesto je blokirano do roka za plaćanje (15 min). Provjera zauzetosti i upis su u serializable transakciji, pa dvije istovremene rezervacije istog mjesta ne mogu proći.
 - `POST /Reservations/{id}/Cancel`: vlasnik otkazuje bez razloga, administrator mora unijeti razlog. Plaćena rezervacija se otkazuje kroz Stripe povrat: 100% ako je 2 h ili više do početka, 50% ako je manje, 0% nakon početka, a administrator uvijek vraća 100%. Iznos se računa od stvarno naplaćenog iznosa. Odgovor nosi `allowedActions`, `isPaid`, `canReview` i `cancelRefundPreview`, pa aplikacije ne računaju pravila same.
-- Potvrda rezervacije dešava se samo na serveru nakon plaćanja (faza 6), nikad kroz endpoint.
+- Potvrda rezervacije dešava se samo na serveru nakon plaćanja, nikad kroz endpoint (vidi Plaćanje).
 - `ReservationLifecycleService` svake minute otkazuje neplaćene rezervacije kojima je istekao rok ("Isteklo vrijeme za plaćanje"), završava plaćene kojima je prošao kraj i šalje notifikaciju 15 minuta prije kraja.
 - Promo kodovi (`/PromoCodes`, samo admin): procenat ili fiksni iznos, period važenja, najveći broj korištenja i minimalan iznos. Broj korištenja raste tek kad je rezervacija plaćena.
 - Događaji (`/Events`, slika na `/Events/{id}/Image`): otvoren događaj čuva zadani broj mjesta za rezervacije kroz događaj (`eventId`), po posebnoj satnici ako je zadana; zatvoren događaj zatvara parking za javnost u tom periodu.
 - Pravila (rokovi, trajanje, povrat) su u `.env` pod `Reservations__*` i `Refunds__*`.
+
+## Plaćanje (Stripe sandbox)
+
+- `POST /Payments/CreateIntent` (`reservationId` ili `subscriptionId`) pravi Stripe PaymentIntent za iznos iz baze, u valuti BAM, i vraća `clientSecret` i `publishableKey` za Payment Sheet u mobilnoj aplikaciji. Ako već postoji otvoreno plaćanje, vraća njega, pa se ne može platiti dvaput.
+- Uspjeh evidentira samo server, na dva načina koji zovu istu idempotentnu potvrdu:
+  - Stripe webhook `POST /Payments/Webhook` (provjera potpisa; `payment_intent.succeeded`, `payment_intent.payment_failed`, `charge.refunded`, `refund.updated`);
+  - `POST /Payments/{id}/Verify`, koji aplikacija zove nakon zatvaranja Payment Sheet-a, a server sam pita Stripe za status.
+- Potvrda provjerava da je Stripe primio puni iznos, upisuje plaćanje i potvrđuje rezervaciju (ili aktivira pretplatu) u istoj transakciji. Ako plaćanje stigne nakon isteka rezervacije, novac se automatski vraća.
+- Test kartica: `4242 4242 4242 4242`, bilo koji budući datum i CVC.
+- `docker compose up` diže i `parknow-stripe-cli`, koji prosljeđuje webhookove sa Stripe-a na API i sam upisuje tajnu za provjeru potpisa u zajednički volumen. Za pokretanje API-ja van Dockera tajna se upisuje u `Stripe__WebhookSecret` (`stripe listen --print-secret`).
+- Pretplate: `POST /Subscriptions` (plan + parking ili zona) pravi pretplatu koja čeka plaćanje, plaća se istim tokom, a nakon potvrde važi od tog trenutka (ili od kraja trenutne pretplate, kod obnove) onoliko dana koliko plan traje. Plaćena pretplata se ne otkazuje nego ističe.
+- `GET /Payments` i `GET /Subscriptions`: korisnik vidi svoje, administrator sve.
 
 ## Seed podaci
 

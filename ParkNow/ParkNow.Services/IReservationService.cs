@@ -15,6 +15,15 @@ public interface IReservationService : IBaseReadService<ReservationResponse, Res
     /// <summary>Server only (payment webhook or server-side verification); never exposed as an endpoint.</summary>
     Task ConfirmPaymentAsync(int reservationId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Same transition inside the caller's transaction (PaymentService records the payment in the same commit).
+    /// Returns the previous status name, or null when the reservation was already confirmed.
+    /// </summary>
+    Task<string?> ConfirmPaymentInCurrentTransactionAsync(int reservationId, CancellationToken cancellationToken = default);
+
+    /// <summary>Sends ReservationStatusChanged after the caller's commit.</summary>
+    Task PublishStatusChangedAsync(int reservationId, string? oldStatus, CancellationToken cancellationToken = default);
+
     /// <summary>Cancels Pending reservations whose payment deadline has passed. Returns how many.</summary>
     Task<int> ExpireOverdueAsync(CancellationToken cancellationToken = default);
 

@@ -63,6 +63,8 @@ public sealed class ReservationTestHost : IDisposable
         services.AddScoped<IReservationService, ReservationService>();
         services.AddScoped<IEventService, EventService>();
         services.AddScoped<IPromoCodeService, PromoCodeService>();
+        services.AddScoped<ISubscriptionService, SubscriptionService>();
+        services.AddScoped<IPaymentService, PaymentService>();
 
         _root = services.BuildServiceProvider();
         _scope = _root.CreateScope();
@@ -78,6 +80,10 @@ public sealed class ReservationTestHost : IDisposable
     public ParkNowDbContext Db => _scope.ServiceProvider.GetRequiredService<ParkNowDbContext>();
 
     public IReservationService Reservations => _scope.ServiceProvider.GetRequiredService<IReservationService>();
+
+    public IPaymentService Payments => _scope.ServiceProvider.GetRequiredService<IPaymentService>();
+
+    public ISubscriptionService Subscriptions => _scope.ServiceProvider.GetRequiredService<ISubscriptionService>();
 
     public IEventService Events => _scope.ServiceProvider.GetRequiredService<IEventService>();
 
@@ -118,7 +124,33 @@ public class FakePaymentGateway : IPaymentGateway
 {
     public List<(string PaymentIntentId, decimal Amount, string Key)> Refunds { get; } = new();
 
+    public Dictionary<string, GatewayIntent> Intents { get; } = new();
+
     public bool Fail { get; set; }
+
+    public string PublishableKey => "pk_test_fake";
+
+    public string Currency => "bam";
+
+    public Task<GatewayIntent> CreatePaymentIntentAsync(decimal amount, IDictionary<string, string> metadata, string idempotencyKey, CancellationToken cancellationToken = default)
+    {
+        var id = "pi_fake_" + (Intents.Count + 1);
+        var intent = new GatewayIntent(id, "requires_payment_method", id + "_secret", amount, 0m, null, null);
+        Intents[id] = intent;
+        return Task.FromResult(intent);
+    }
+
+    public Task<GatewayIntent> GetPaymentIntentAsync(string paymentIntentId, CancellationToken cancellationToken = default)
+        => Task.FromResult(Intents[paymentIntentId]);
+
+    /// <summary>Simulates the customer paying in the Payment Sheet.</summary>
+    public GatewayIntent Pay(string paymentIntentId, decimal? amountReceived = null)
+    {
+        var intent = Intents[paymentIntentId];
+        intent = intent with { Status = GatewayIntent.Succeeded, AmountReceived = amountReceived ?? intent.Amount, ChargeId = "ch_" + paymentIntentId };
+        Intents[paymentIntentId] = intent;
+        return intent;
+    }
 
     public Task<GatewayRefund> RefundAsync(string paymentIntentId, decimal amount, string idempotencyKey, CancellationToken cancellationToken = default)
     {
@@ -128,7 +160,21 @@ public class FakePaymentGateway : IPaymentGateway
         }
 
         Refunds.Add((paymentIntentId, amount, idempotencyKey));
-        return Task.FromResult(new GatewayRefund("re_test_" + Refunds.Count, "succeeded"));
+        return Task.FromResult(new GatewayRefund("re_test_" + Refunds.Count, "pending"));
+    }
+
+    /// <summary>Test webhook format: "type|paymentIntentId"; the only valid signature is "valid".</summary>
+    public GatewayWebhookEvent ParseWebhook(string json, string? signature)
+    {
+        if (signature != "valid")
+        {
+            throw new ClientException("Neispravan Stripe potpis.");
+        }
+
+        var parts = json.Split('|');
+        return parts[0] is GatewayWebhookEvent.ChargeRefunded
+            ? new GatewayWebhookEvent(parts[0], null, parts[1], null, null)
+            : new GatewayWebhookEvent(parts[0], Intents[parts[1]], null, null, null);
     }
 }
 

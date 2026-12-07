@@ -105,6 +105,8 @@ try
     builder.Services.AddScoped<IReservationService, ReservationService>();
     builder.Services.AddScoped<IPromoCodeService, PromoCodeService>();
     builder.Services.AddScoped<IEventService, EventService>();
+    builder.Services.AddScoped<ISubscriptionService, SubscriptionService>();
+    builder.Services.AddScoped<IPaymentService, PaymentService>();
     builder.Services.AddHostedService<ReservationLifecycleService>();
 
     // Geocoding (Nominatim) through IHttpClientFactory
