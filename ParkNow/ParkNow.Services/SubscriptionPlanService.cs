@@ -44,9 +44,9 @@ public class SubscriptionPlanService
     {
         var ids = items.Select(i => i.Id).ToList();
         var all = await _dbContext.Subscriptions.Where(s => ids.Contains(s.SubscriptionPlanId))
-            .GroupBy(s => s.SubscriptionPlanId).ToDictionaryAsync(g => g.Key, g => g.Count(), cancellationToken);
+            .CountByAsync(s => s.SubscriptionPlanId, cancellationToken);
         var active = await _dbContext.Subscriptions.Where(s => ids.Contains(s.SubscriptionPlanId) && s.Status == SubscriptionStatus.Active)
-            .GroupBy(s => s.SubscriptionPlanId).ToDictionaryAsync(g => g.Key, g => g.Count(), cancellationToken);
+            .CountByAsync(s => s.SubscriptionPlanId, cancellationToken);
 
         foreach (var item in items)
         {

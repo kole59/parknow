@@ -41,13 +41,13 @@ public class CityService : BaseCRUDService<City, CityResponse, CitySearch, CityU
     {
         var ids = items.Select(i => i.Id).ToList();
         var zones = await _dbContext.Zones.Where(z => ids.Contains(z.CityId))
-            .GroupBy(z => z.CityId).ToDictionaryAsync(g => g.Key, g => g.Count(), cancellationToken);
+            .CountByAsync(z => z.CityId, cancellationToken);
         var parkings = await _dbContext.Parkings.Where(p => ids.Contains(p.CityId))
-            .GroupBy(p => p.CityId).ToDictionaryAsync(g => g.Key, g => g.Count(), cancellationToken);
+            .CountByAsync(p => p.CityId, cancellationToken);
         var users = await _dbContext.Users.Where(u => u.CityId != null && ids.Contains(u.CityId.Value))
-            .GroupBy(u => u.CityId!.Value).ToDictionaryAsync(g => g.Key, g => g.Count(), cancellationToken);
+            .CountByAsync(u => u.CityId!.Value, cancellationToken);
         var announcements = await _dbContext.Announcements.Where(a => a.CityId != null && ids.Contains(a.CityId.Value))
-            .GroupBy(a => a.CityId!.Value).ToDictionaryAsync(g => g.Key, g => g.Count(), cancellationToken);
+            .CountByAsync(a => a.CityId!.Value, cancellationToken);
 
         foreach (var item in items)
         {

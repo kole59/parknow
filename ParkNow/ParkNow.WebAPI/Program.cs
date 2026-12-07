@@ -13,6 +13,9 @@ using ParkNow.Common.Services.Crypto;
 using ParkNow.Common.Services.Messaging;
 using ParkNow.Services;
 using ParkNow.Services.Access;
+using ParkNow.Services.Availability;
+using ParkNow.Services.Geocoding;
+using ParkNow.Services.Pricing;
 using ParkNow.Services.Database;
 using ParkNow.Services.Mapping;
 using ParkNow.Services.Messaging;
@@ -79,6 +82,24 @@ try
     builder.Services.AddScoped<IReservationStatusService, ReservationStatusService>();
     builder.Services.AddScoped<ISubscriptionPlanService, SubscriptionPlanService>();
     builder.Services.AddScoped<IFavoriteService, FavoriteService>();
+    builder.Services.AddScoped<IAvailabilityService, AvailabilityService>();
+    builder.Services.AddScoped<IPricingService, PricingService>();
+    builder.Services.AddScoped<IParkingService, ParkingService>();
+    builder.Services.AddScoped<IParkingImageService, ParkingImageService>();
+    builder.Services.AddScoped<IParkingSpotService, ParkingSpotService>();
+    builder.Services.AddScoped<ITariffService, TariffService>();
+    builder.Services.AddScoped<IVehicleService, VehicleService>();
+
+    // Geocoding (Nominatim) through IHttpClientFactory
+    builder.Services.Configure<GeocodingOptions>(configuration.GetSection(GeocodingOptions.SectionName));
+    var geocodingOptions = configuration.GetSection(GeocodingOptions.SectionName).Get<GeocodingOptions>() ?? new GeocodingOptions();
+    builder.Services.AddHttpClient(NominatimGeocodingService.HttpClientName, client =>
+    {
+        client.BaseAddress = new Uri(geocodingOptions.BaseUrl);
+        client.Timeout = TimeSpan.FromSeconds(10);
+        client.DefaultRequestHeaders.UserAgent.ParseAdd(geocodingOptions.UserAgent);
+    });
+    builder.Services.AddScoped<IGeocodingService, NominatimGeocodingService>();
 
     // FluentValidation validators from ParkNow.Services
     builder.Services.AddValidatorsFromAssemblyContaining<UserInsertRequestValidator>();

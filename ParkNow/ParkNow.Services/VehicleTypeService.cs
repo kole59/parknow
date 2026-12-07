@@ -37,9 +37,9 @@ public class VehicleTypeService
     {
         var ids = items.Select(i => i.Id).ToList();
         var spots = await _dbContext.ParkingSpots.Where(s => ids.Contains(s.VehicleTypeId))
-            .GroupBy(s => s.VehicleTypeId).ToDictionaryAsync(g => g.Key, g => g.Count(), cancellationToken);
+            .CountByAsync(s => s.VehicleTypeId, cancellationToken);
         var vehicles = await _dbContext.Vehicles.Where(v => ids.Contains(v.VehicleTypeId))
-            .GroupBy(v => v.VehicleTypeId).ToDictionaryAsync(g => g.Key, g => g.Count(), cancellationToken);
+            .CountByAsync(v => v.VehicleTypeId, cancellationToken);
 
         DeleteGuard.Apply(items, t =>
             spots.Count(t.Id) > 0 ? $"Tip vozila se ne može obrisati jer je vezan za {DeleteGuard.Plural(spots.Count(t.Id), "parking mjesto", "parking mjesta", "parking mjesta")}."

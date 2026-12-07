@@ -8011,8 +8011,8 @@ namespace ParkNow.Services.Migrations
                         new
                         {
                             Id = 80,
-                            Amount = 25.00m,
-                            AmountReceived = 25.00m,
+                            Amount = 50.00m,
+                            AmountReceived = 50.00m,
                             CreatedAt = new DateTime(2026, 8, 19, 21, 1, 0, 0, DateTimeKind.Utc),
                             Currency = "bam",
                             PaidAt = new DateTime(2026, 8, 19, 21, 7, 0, 0, DateTimeKind.Utc),
@@ -10537,7 +10537,7 @@ namespace ParkNow.Services.Migrations
                         new
                         {
                             Id = 54,
-                            AppliedTariffSummary = "Aerodrom radni dan 24 h × 1,50 KM",
+                            AppliedTariffSummary = "Dnevni maksimum × 1 (25,00 KM)",
                             BasePrice = 25.00m,
                             Code = "PN-U6GFMT",
                             CreatedAt = new DateTime(2026, 8, 5, 23, 35, 0, 0, DateTimeKind.Utc),
@@ -10727,7 +10727,7 @@ namespace ParkNow.Services.Migrations
                         new
                         {
                             Id = 64,
-                            AppliedTariffSummary = "Aerodrom radni dan 24 h × 1,50 KM",
+                            AppliedTariffSummary = "Dnevni maksimum × 1 (25,00 KM)",
                             BasePrice = 25.00m,
                             Code = "PN-55KV4Q",
                             CreatedAt = new DateTime(2026, 8, 6, 20, 23, 0, 0, DateTimeKind.Utc),
@@ -11071,8 +11071,8 @@ namespace ParkNow.Services.Migrations
                         new
                         {
                             Id = 82,
-                            AppliedTariffSummary = "Aerodrom radni dan 16 h × 1,50 KM, Aerodrom vikend 32 h × 1,20 KM",
-                            BasePrice = 25.00m,
+                            AppliedTariffSummary = "Dnevni maksimum × 2 (25,00 KM)",
+                            BasePrice = 50.00m,
                             Code = "PN-4PSPNH",
                             CreatedAt = new DateTime(2026, 8, 19, 21, 0, 0, 0, DateTimeKind.Utc),
                             EndTime = new DateTime(2026, 8, 30, 6, 0, 0, 0, DateTimeKind.Utc),
@@ -11082,7 +11082,7 @@ namespace ParkNow.Services.Migrations
                             StartTime = new DateTime(2026, 8, 28, 6, 0, 0, 0, DateTimeKind.Utc),
                             StatusId = 3,
                             SubscriptionDiscount = 0.00m,
-                            TotalPrice = 25.00m,
+                            TotalPrice = 50.00m,
                             UpdatedAt = new DateTime(2026, 8, 30, 6, 0, 0, 0, DateTimeKind.Utc),
                             UserId = 3,
                             VehicleId = 3
@@ -11991,7 +11991,7 @@ namespace ParkNow.Services.Migrations
                         new
                         {
                             Id = 130,
-                            AppliedTariffSummary = "Aerodrom radni dan 24 h × 1,50 KM",
+                            AppliedTariffSummary = "Dnevni maksimum × 1 (25,00 KM)",
                             BasePrice = 25.00m,
                             Code = "PN-R7CG9N",
                             CreatedAt = new DateTime(2026, 10, 25, 9, 35, 0, 0, DateTimeKind.Utc),
@@ -12203,7 +12203,7 @@ namespace ParkNow.Services.Migrations
                         new
                         {
                             Id = 141,
-                            AppliedTariffSummary = "Aerodrom radni dan 24 h × 1,50 KM",
+                            AppliedTariffSummary = "Dnevni maksimum × 1 (25,00 KM)",
                             BasePrice = 25.00m,
                             Code = "PN-L4SEN6",
                             CreatedAt = new DateTime(2026, 11, 26, 5, 48, 0, 0, DateTimeKind.Utc),
