@@ -2,21 +2,21 @@ using Microsoft.EntityFrameworkCore;
 using ParkNow.Model.Enums;
 using ParkNow.Model.Exceptions;
 using ParkNow.Services.Database;
+using Microsoft.Extensions.Options;
+using ParkNow.Services.Options;
 using ParkNow.Services.Pricing;
 
 namespace ParkNow.Services.Availability;
 
 public class AvailabilityService : IAvailabilityService
 {
-    public static readonly TimeSpan MinDuration = TimeSpan.FromMinutes(15);
-    public static readonly TimeSpan MaxDuration = TimeSpan.FromDays(14);
-    public static readonly TimeSpan MaxAdvance = TimeSpan.FromDays(90);
-
     private readonly ParkNowDbContext _dbContext;
+    private readonly ReservationOptions _options;
 
-    public AvailabilityService(ParkNowDbContext dbContext)
+    public AvailabilityService(ParkNowDbContext dbContext, IOptions<ReservationOptions> options)
     {
         _dbContext = dbContext;
+        _options = options.Value;
     }
 
     public void ValidatePeriod(DateTime fromUtc, DateTime toUtc, bool allowPast = false)
@@ -26,14 +26,14 @@ public class AvailabilityService : IAvailabilityService
             throw new ClientException("Vrijeme odlaska mora biti nakon vremena dolaska.");
         }
 
-        if (toUtc - fromUtc < MinDuration)
+        if (toUtc - fromUtc < TimeSpan.FromMinutes(_options.MinDurationMinutes))
         {
-            throw new ClientException("Najkraći termin je 15 minuta.");
+            throw new ClientException($"Najkraći termin je {_options.MinDurationMinutes} minuta.");
         }
 
-        if (toUtc - fromUtc > MaxDuration)
+        if (toUtc - fromUtc > TimeSpan.FromDays(_options.MaxDurationDays))
         {
-            throw new ClientException("Najduži termin je 14 dana.");
+            throw new ClientException($"Najduži termin je {_options.MaxDurationDays} dana.");
         }
 
         var now = DateTime.UtcNow;
@@ -42,9 +42,9 @@ public class AvailabilityService : IAvailabilityService
             throw new ClientException("Termin je već prošao.");
         }
 
-        if (fromUtc > now + MaxAdvance)
+        if (fromUtc > now.AddDays(_options.MaxAdvanceDays))
         {
-            throw new ClientException("Rezervisati se može najviše 90 dana unaprijed.");
+            throw new ClientException($"Rezervisati se može najviše {_options.MaxAdvanceDays} dana unaprijed.");
         }
     }
 

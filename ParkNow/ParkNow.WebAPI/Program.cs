@@ -20,8 +20,12 @@ using ParkNow.Services.Database;
 using ParkNow.Services.Mapping;
 using ParkNow.Services.Messaging;
 using ParkNow.Services.Options;
+using ParkNow.Services.Payments;
+using ParkNow.Services.Reservations;
+using ParkNow.Services.ReservationStateMachine;
 using ParkNow.Services.Validators;
 using ParkNow.WebAPI;
+using ParkNow.WebAPI.BackgroundServices;
 using ParkNow.WebAPI.Extensions;
 using ParkNow.WebAPI.Filters;
 using ParkNow.WebAPI.Services;
@@ -89,6 +93,19 @@ try
     builder.Services.AddScoped<IParkingSpotService, ParkingSpotService>();
     builder.Services.AddScoped<ITariffService, TariffService>();
     builder.Services.AddScoped<IVehicleService, VehicleService>();
+
+    // Reservations: state machine, pricing with discounts, refunds, lifecycle job
+    builder.Services.Configure<ReservationOptions>(configuration.GetSection(ReservationOptions.SectionName));
+    builder.Services.Configure<RefundOptions>(configuration.GetSection(RefundOptions.SectionName));
+    builder.Services.Configure<StripeOptions>(configuration.GetSection(StripeOptions.SectionName));
+    builder.Services.AddScoped<IPaymentGateway, StripePaymentGateway>();
+    builder.Services.AddScoped<RefundPolicy>();
+    builder.Services.AddScoped<IReservationPricingService, ReservationPricingService>();
+    ReservationStateFactory.Register(builder.Services);
+    builder.Services.AddScoped<IReservationService, ReservationService>();
+    builder.Services.AddScoped<IPromoCodeService, PromoCodeService>();
+    builder.Services.AddScoped<IEventService, EventService>();
+    builder.Services.AddHostedService<ReservationLifecycleService>();
 
     // Geocoding (Nominatim) through IHttpClientFactory
     builder.Services.Configure<GeocodingOptions>(configuration.GetSection(GeocodingOptions.SectionName));
