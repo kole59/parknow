@@ -50,6 +50,11 @@ public abstract class BaseReadService<TEntity, TResponse, TSearch> : IBaseReadSe
     /// </summary>
     protected virtual IQueryable<TEntity> ApplyFilters(IQueryable<TEntity> query, TSearch search) => query;
 
+    /// <summary>
+    /// Adds computed data to mapped responses (e.g. CanDelete) with one extra query for the whole page.
+    /// </summary>
+    protected virtual Task EnrichAsync(IReadOnlyList<TResponse> items, CancellationToken cancellationToken) => Task.CompletedTask;
+
     public virtual async Task<PageResult<TResponse>> GetAllAsync(TSearch? search = null, CancellationToken cancellationToken = default)
     {
         search ??= new TSearch();
@@ -74,9 +79,12 @@ public abstract class BaseReadService<TEntity, TResponse, TSearch> : IBaseReadSe
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 
+        var items = _mapper.Map<List<TResponse>>(entities);
+        await EnrichAsync(items, cancellationToken);
+
         return new PageResult<TResponse>
         {
-            Items = _mapper.Map<List<TResponse>>(entities),
+            Items = items,
             TotalCount = totalCount
         };
     }
@@ -91,7 +99,9 @@ public abstract class BaseReadService<TEntity, TResponse, TSearch> : IBaseReadSe
             throw new NotFoundException($"{EntityDisplayName} nije pronađen.");
         }
 
-        return _mapper.Map<TResponse>(entity);
+        var response = _mapper.Map<TResponse>(entity);
+        await EnrichAsync(new[] { response }, cancellationToken);
+        return response;
     }
 
     /// <summary>
