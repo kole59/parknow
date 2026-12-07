@@ -18,5 +18,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ParkNow.Model\ParkNow.Model.csproj" />
+    <ProjectReference Include="..\ParkNow.Common.Services\ParkNow.Common.Services.csproj" />
   </ItemGroup>
 </Project>

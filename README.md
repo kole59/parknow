@@ -96,6 +96,14 @@ Nalozi se kreiraju automatski pri prvom pokretanju API-ja (migracija sa seed pod
 
 Ostali seed korisnici (npr. `amina.hodzic`, `lejla.kovacevic`) također imaju lozinku `test`.
 
+## Autentifikacija
+
+- `POST /Access/Login` vraća access token (JWT, 15 min) i refresh token (7 dana). Polje `client` (`desktop` ili `mobile`) provjerava ulogu: desktop prima samo administratore.
+- `POST /Access/Refresh` mijenja refresh token novim (stari postaje nevažeći), `POST /Access/Logout` poništava i access i refresh token na serveru.
+- `POST /Access/ForgotPassword` šalje 6-cifreni kod (važi 15 minuta) preko RabbitMQ-a, a Worker ga šalje e-mailom; `POST /Access/ResetPassword` postavlja novu lozinku.
+- Izuzeci od `[Authorize]`: login, registracija, refresh, zaboravljena i reset lozinke (ograničeni na 20 zahtjeva u minuti po IP adresi) i `/health`. U fazi 6 dodaje se Stripe webhook zaštićen potpisom.
+- Admin endpointi (`/Users`, `/Roles`) vraćaju 403 za korisnika bez uloge Admin; vlastiti profil je na `/Users/Me`.
+
 ## Seed podaci
 
 Baza `230104` se kreira i puni pri prvom pokretanju API-ja (`InitialCreate` migracija):

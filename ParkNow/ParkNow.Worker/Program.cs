@@ -1,7 +1,7 @@
 using DotNetEnv;
 using EasyNetQ;
 using ParkNow.Worker;
-using ParkNow.Worker.Options;
+using ParkNow.Common.Services.Messaging;
 using Serilog;
 
 // Configuration lives only in ParkNow/.env. Variables already set (e.g. by docker-compose) win.

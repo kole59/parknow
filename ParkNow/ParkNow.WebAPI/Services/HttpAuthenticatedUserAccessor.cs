@@ -1,5 +1,6 @@
 using ParkNow.Model.Exceptions;
 using ParkNow.Services;
+using ParkNow.WebAPI.Services.AccessManager;
 
 namespace ParkNow.WebAPI.Services;
 
