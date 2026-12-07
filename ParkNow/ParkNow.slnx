@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="ParkNow.Common.Services/ParkNow.Common.Services.csproj" />
+  <Project Path="ParkNow.Model/ParkNow.Model.csproj" />
+  <Project Path="ParkNow.Services/ParkNow.Services.csproj" />
+  <Project Path="ParkNow.WebAPI/ParkNow.WebAPI.csproj" />
+  <Project Path="ParkNow.Worker/ParkNow.Worker.csproj" />
+</Solution>

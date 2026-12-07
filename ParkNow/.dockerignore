@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+**/logs/
+**/.vs/
+**/.vscode/
+UI/
+.env
+.env-tajne.zip
+docker-compose.yml
