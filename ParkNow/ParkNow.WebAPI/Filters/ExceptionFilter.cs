@@ -1,3 +1,5 @@
+using ParkNow.Model.Messages;
+using ParkNow.Services.Messaging;
 using System.Net;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -14,10 +16,12 @@ public class ExceptionFilter : ExceptionFilterAttribute
     private const string GenericServerError = "Došlo je do greške na serveru. Pokušajte ponovo kasnije.";
 
     private readonly ILogger<ExceptionFilter> _logger;
+    private readonly IMessagePublisher _publisher;
 
-    public ExceptionFilter(ILogger<ExceptionFilter> logger)
+    public ExceptionFilter(ILogger<ExceptionFilter> logger, IMessagePublisher publisher)
     {
         _logger = logger;
+        _publisher = publisher;
     }
 
     public override void OnException(ExceptionContext context)
@@ -70,6 +74,7 @@ public class ExceptionFilter : ExceptionFilterAttribute
                     context.HttpContext.Request.Path,
                     context.HttpContext.User.Identity?.Name ?? "anonymous",
                     context.HttpContext.TraceIdentifier);
+                NotifyAdministrator(context);
                 break;
         }
 
@@ -80,5 +85,31 @@ public class ExceptionFilter : ExceptionFilterAttribute
             StatusCode = (int)status
         };
         context.ExceptionHandled = true;
+    }
+
+    /// <summary>The Worker e-mails the administrator; a broker failure only gets logged.</summary>
+    private void NotifyAdministrator(ExceptionContext context)
+    {
+        var message = new ServerErrorOccurred
+        {
+            OccurredAt = DateTime.UtcNow,
+            Method = context.HttpContext.Request.Method,
+            Path = context.HttpContext.Request.Path,
+            User = context.HttpContext.User.Identity?.Name ?? "anonymous",
+            TraceId = context.HttpContext.TraceIdentifier,
+            ExceptionType = context.Exception.GetType().Name
+        };
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await _publisher.PublishAsync(message);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "ServerErrorOccurred was not published");
+            }
+        });
     }
 }

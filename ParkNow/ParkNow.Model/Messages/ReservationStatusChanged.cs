@@ -1,3 +1,5 @@
+using ParkNow.Model.Enums;
+
 namespace ParkNow.Model.Messages;
 
 /// <summary>
@@ -30,6 +32,12 @@ public class ReservationStatusChanged
     public string? OldStatus { get; set; }
 
     public string NewStatus { get; set; } = string.Empty;
+
+    /// <summary>Picks the e-mail template (names can be renamed by an admin, codes cannot).</summary>
+    public ReservationStatusCode NewStatusCode { get; set; }
+
+    /// <summary>Cancelled automatically because the payment deadline passed.</summary>
+    public bool Expired { get; set; }
 
     /// <summary>Cancellation or expiry reason.</summary>
     public string? Reason { get; set; }

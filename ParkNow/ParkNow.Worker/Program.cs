@@ -1,6 +1,7 @@
 using DotNetEnv;
 using EasyNetQ;
 using ParkNow.Worker;
+using ParkNow.Worker.Email;
 using ParkNow.Common.Services.Messaging;
 using Serilog;
 
@@ -22,6 +23,8 @@ try
         ?? throw new InvalidOperationException("RabbitMQ settings are missing. Check the .env file.");
 
     builder.Services.RegisterEasyNetQ(rabbitOptions.ToConnectionString(), register => register.EnableSystemTextJson());
+    builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection(SmtpOptions.SectionName));
+    builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
     builder.Services.AddHostedService<MessageConsumerService>();
 
     var host = builder.Build();

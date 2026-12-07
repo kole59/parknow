@@ -73,9 +73,24 @@ services:
     environment:
       RabbitMQ__Host: parknow-rabbitmq
       RabbitMQ__Port: "5672"
+      Smtp__Host: parknow-mailpit
+      Smtp__Port: "1025"
     depends_on:
       parknow-rabbitmq:
         condition: service_healthy
+      parknow-mailpit:
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - parknow-net
+
+  # Catches every e-mail the Worker sends; inbox at http://localhost:8025.
+  parknow-mailpit:
+    image: axllent/mailpit:v1.34.1
+    container_name: parknow-mailpit
+    ports:
+      - "8025:8025"
+      - "1025:1025"
     restart: unless-stopped
     networks:
       - parknow-net
