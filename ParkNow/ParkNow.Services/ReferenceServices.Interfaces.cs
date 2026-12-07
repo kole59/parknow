@@ -34,3 +34,12 @@ public interface IFavoriteService : IBaseReadService<FavoriteResponse, FavoriteS
 
     Task RemoveByParkingAsync(int parkingId, CancellationToken cancellationToken = default);
 }
+
+public interface IReviewService : IBaseReadService<ReviewResponse, ReviewSearch>
+{
+    Task<ReviewResponse> InsertAsync(ReviewInsertRequest request, CancellationToken cancellationToken = default);
+
+    Task<ReviewResponse> UpdateAsync(int id, ReviewUpdateRequest request, CancellationToken cancellationToken = default);
+
+    Task DeleteAsync(int id, CancellationToken cancellationToken = default);
+}

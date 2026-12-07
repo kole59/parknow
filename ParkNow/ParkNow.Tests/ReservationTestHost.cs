@@ -14,6 +14,8 @@ using ParkNow.Services.Database;
 using ParkNow.Services.Mapping;
 using ParkNow.Services.Messaging;
 using ParkNow.Services.Options;
+using ParkNow.Services.Recommender;
+using ParkNow.Services.Reports;
 using ParkNow.Services.Payments;
 using ParkNow.Services.Pricing;
 using ParkNow.Services.Realtime;
@@ -72,6 +74,11 @@ public sealed class ReservationTestHost : IDisposable
         services.AddScoped<INotificationService, NotificationService>();
         services.AddScoped<IAnnouncementService, AnnouncementService>();
         services.AddScoped<IPaymentService, PaymentService>();
+        services.AddOptions<RecommenderOptions>();
+        services.AddScoped<IReviewService, ReviewService>();
+        services.AddScoped<IParkingRecommendationService, ParkingRecommendationService>();
+        services.AddScoped<IReportService, ReportService>();
+        services.AddScoped<IDashboardService, DashboardService>();
 
         _root = services.BuildServiceProvider();
         _scope = _root.CreateScope();
@@ -99,6 +106,14 @@ public sealed class ReservationTestHost : IDisposable
     public ISubscriptionService Subscriptions => _scope.ServiceProvider.GetRequiredService<ISubscriptionService>();
 
     public IEventService Events => _scope.ServiceProvider.GetRequiredService<IEventService>();
+
+    public IReviewService Reviews => _scope.ServiceProvider.GetRequiredService<IReviewService>();
+
+    public IParkingRecommendationService Recommender => _scope.ServiceProvider.GetRequiredService<IParkingRecommendationService>();
+
+    public IReportService Reports => _scope.ServiceProvider.GetRequiredService<IReportService>();
+
+    public IDashboardService Dashboard => _scope.ServiceProvider.GetRequiredService<IDashboardService>();
 
     /// <summary>Runs the action in a fresh scope (new DbContext), like a separate HTTP request.</summary>
     public async Task<T> InNewScopeAsync<T>(Func<IServiceProvider, Task<T>> action)

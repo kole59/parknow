@@ -20,6 +20,8 @@ using ParkNow.Services.Database;
 using ParkNow.Services.Mapping;
 using ParkNow.Services.Messaging;
 using ParkNow.Services.Options;
+using ParkNow.Services.Recommender;
+using ParkNow.Services.Reports;
 using ParkNow.Services.Payments;
 using ParkNow.Services.Realtime;
 using ParkNow.Services.Reservations;
@@ -113,6 +115,15 @@ try
     builder.Services.AddScoped<IPaymentService, PaymentService>();
     builder.Services.AddScoped<INotificationService, NotificationService>();
     builder.Services.AddScoped<IAnnouncementService, AnnouncementService>();
+    builder.Services.AddScoped<IReviewService, ReviewService>();
+
+    // Recommender
+    builder.Services.Configure<RecommenderOptions>(configuration.GetSection(RecommenderOptions.SectionName));
+    builder.Services.AddScoped<IParkingRecommendationService, ParkingRecommendationService>();
+
+    // PDF reports (QuestPDF) and the admin dashboard
+    builder.Services.AddScoped<IReportService, ReportService>();
+    builder.Services.AddScoped<IDashboardService, DashboardService>();
     builder.Services.AddHostedService<ReservationLifecycleService>();
 
     // Real-time notifications (SignalR)

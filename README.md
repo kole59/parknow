@@ -147,6 +147,31 @@ Gradovi, zone, tipovi vozila, statusi rezervacija i planovi pretplate imaju CRUD
 - `GET /Notifications` (samo vlastite, filter `isRead`), `GET /Notifications/UnreadCount`, `PUT /Notifications/{id}/MarkAsRead`, `PUT /Notifications/MarkAllAsRead`. Administratori u istom inboxu dobijaju povrate novca i neuspjela plaćanja.
 - Obavijesti (`/Announcements`, slika na `/Announcements/{id}/Image`): administrator objavljuje naslov, tekst, sliku i opcionalno grad; objava šalje notifikaciju korisnicima tog grada (ili svima). Mobilna aplikacija koristi `forCityId` za obavijesti svog grada i one za sve.
 
+## Recenzije
+
+- Korisnik ocjenjuje parking (1 do 5 zvjezdica i komentar) iz završene rezervacije, najviše 7 dana nakon kraja (`Reservations__ReviewWindowDays`). Jedan korisnik ostavlja jednu recenziju po parkingu.
+- Autor može izmijeniti ili obrisati recenziju u prvih 48 sati. Administrator briše neprimjerene recenzije.
+- `GET /Reviews` (filteri `parkingId`, `userId`, `mine`, `rating`, `text`), `POST /Reviews`, `PUT /Reviews/{id}`, `DELETE /Reviews/{id}`. Rezervacija u odgovoru ima `canReview`, a recenzija `canEdit` i `canDelete`.
+
+## Preporuke parkinga
+
+- `GET /ParkingRecommendation?latitude=&longitude=&from=&to=&excludeParkingId=&take=` vraća najbolje parkinge sa slobodnim mjestima u blizini, sa skorom i razlozima ("Udaljen 450 m", "Ovdje ste parkirali 4 puta", "Prosječna ocjena 4,6 (23 recenzije)"...).
+- Hibridni model: blizina 0,35, lična historija 0,20, Bayesova ocjena 0,20, popularnost 0,15, dostupnost 0,10. Radijus i period popularnosti su u `.env` (`Recommender__RadiusKm`, `Recommender__PopularityDays`).
+- Detaljan opis, formule i primjer: [recommender-dokumentacija.md](recommender-dokumentacija.md).
+
+## PDF izvještaji i dashboard
+
+Samo za administratora. Svi izvještaji primaju period `from` i `to` (lokalni datumi, oba dana uključena, najviše godinu dana; bez njih tekući mjesec) i vraćaju `application/pdf` (QuestPDF, Community licenca).
+
+| Izvještaj | Endpoint | Dodatni filteri |
+| --- | --- | --- |
+| Broj rezervacija po parkingu | `GET /Reports/ReservationsByParking` | `cityId`, `zoneId`, `statusId` |
+| Prihodi (naplaćeno, vraćeno, neto, po mjesecima) | `GET /Reports/Revenue` | `groupBy=Parking` ili `Zone` |
+| Iskorištenost kapaciteta | `GET /Reports/Occupancy` | `cityId`, `parkingId` |
+| Refundacije | `GET /Reports/Refunds` | `cancelledBy=User` ili `Admin` |
+
+`GET /Dashboard` vraća kartice (rezervacije danas, aktivne sada, čekaju plaćanje, prihod ovaj mjesec, trenutna popunjenost), top 5 parkinga u zadnjih 30 dana, zadnjih 10 rezervacija i broj rezervacija po danu za zadnjih 14 dana. Desktop ga osvježava kad stigne SignalR događaj `AdminDashboardChanged`.
+
 ## Worker i e-mail
 
 - `ParkNow.Worker` sluša RabbitMQ poruke i šalje e-mail preko SMTP-a (MailKit). Za razvoj i testiranje koristi se Mailpit kontejner: sve poslane poruke vide se na http://localhost:8025, nijedna ne ide na stvarne adrese.
