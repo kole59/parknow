@@ -1,0 +1,144 @@
+using FluentValidation;
+using Mapster;
+using MapsterMapper;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using ParkNow.Model.Constants;
+using ParkNow.Model.Exceptions;
+using ParkNow.Services;
+using ParkNow.Services.Availability;
+using ParkNow.Services.Database;
+using ParkNow.Services.Mapping;
+using ParkNow.Services.Messaging;
+using ParkNow.Services.Options;
+using ParkNow.Services.Payments;
+using ParkNow.Services.Pricing;
+using ParkNow.Services.Reservations;
+using ParkNow.Services.ReservationStateMachine;
+using ParkNow.Services.Validators;
+
+namespace ParkNow.Tests;
+
+/// <summary>
+/// Real services over an in-memory database filled with the seed data. Stripe and RabbitMQ are replaced by fakes.
+/// </summary>
+public sealed class ReservationTestHost : IDisposable
+{
+    private readonly ServiceProvider _root;
+    private readonly IServiceScope _scope;
+
+    public ReservationTestHost()
+    {
+        var dbName = Guid.NewGuid().ToString();
+        var services = new ServiceCollection();
+        services.AddDbContext<ParkNowDbContext>(o => o
+            .UseInMemoryDatabase(dbName)
+            .ConfigureWarnings(w => w.Ignore(InMemoryEventId.TransactionIgnoredWarning)));
+        services.AddSingleton(typeof(ILogger<>), typeof(NullLogger<>));
+        services.AddOptions<ReservationOptions>();
+        services.AddOptions<RefundOptions>();
+
+        var mapping = new TypeAdapterConfig();
+        MappingConfig.Register(mapping);
+        services.AddSingleton(mapping);
+        services.AddSingleton<IMapper>(new Mapper(mapping));
+        AssemblyScanner.FindValidatorsInAssemblyContaining<UserInsertRequestValidator>()
+            .ForEach(r => services.AddScoped(r.InterfaceType, r.ValidatorType));
+
+        services.AddSingleton(User);
+        services.AddSingleton<IAuthenticatedUserAccessor>(User);
+        services.AddSingleton(Gateway);
+        services.AddSingleton<IPaymentGateway>(Gateway);
+        services.AddSingleton(Publisher);
+        services.AddSingleton<IMessagePublisher>(Publisher);
+
+        services.AddScoped<IAvailabilityService, AvailabilityService>();
+        services.AddScoped<IPricingService, PricingService>();
+        services.AddScoped<RefundPolicy>();
+        services.AddScoped<IReservationPricingService, ReservationPricingService>();
+        ReservationStateFactory.Register(services);
+        services.AddScoped<IReservationService, ReservationService>();
+        services.AddScoped<IEventService, EventService>();
+        services.AddScoped<IPromoCodeService, PromoCodeService>();
+
+        _root = services.BuildServiceProvider();
+        _scope = _root.CreateScope();
+        Db.Database.EnsureCreated();
+    }
+
+    public TestUser User { get; } = new();
+
+    public FakePaymentGateway Gateway { get; } = new();
+
+    public FakePublisher Publisher { get; } = new();
+
+    public ParkNowDbContext Db => _scope.ServiceProvider.GetRequiredService<ParkNowDbContext>();
+
+    public IReservationService Reservations => _scope.ServiceProvider.GetRequiredService<IReservationService>();
+
+    public IEventService Events => _scope.ServiceProvider.GetRequiredService<IEventService>();
+
+    /// <summary>Runs the action in a fresh scope (new DbContext), like a separate HTTP request.</summary>
+    public async Task<T> InNewScopeAsync<T>(Func<IServiceProvider, Task<T>> action)
+    {
+        using var scope = _root.CreateScope();
+        return await action(scope.ServiceProvider);
+    }
+
+    public void Dispose()
+    {
+        _scope.Dispose();
+        _root.Dispose();
+    }
+}
+
+public class TestUser : IAuthenticatedUserAccessor
+{
+    public int? Id { get; set; }
+
+    public bool IsAdmin { get; set; }
+
+    public void SignIn(int id, bool admin = false)
+    {
+        Id = id;
+        IsAdmin = admin;
+    }
+
+    public int? GetUserId() => Id;
+
+    public int GetRequiredUserId() => Id ?? throw new UnauthorizedException("Niste prijavljeni.");
+
+    public bool IsInRole(string role) => role == Roles.Admin ? IsAdmin : role == Roles.User && !IsAdmin;
+}
+
+public class FakePaymentGateway : IPaymentGateway
+{
+    public List<(string PaymentIntentId, decimal Amount, string Key)> Refunds { get; } = new();
+
+    public bool Fail { get; set; }
+
+    public Task<GatewayRefund> RefundAsync(string paymentIntentId, decimal amount, string idempotencyKey, CancellationToken cancellationToken = default)
+    {
+        if (Fail)
+        {
+            throw new ClientException("Povrat novca nije uspio (test).");
+        }
+
+        Refunds.Add((paymentIntentId, amount, idempotencyKey));
+        return Task.FromResult(new GatewayRefund("re_test_" + Refunds.Count, "succeeded"));
+    }
+}
+
+public class FakePublisher : IMessagePublisher
+{
+    public List<object> Messages { get; } = new();
+
+    public Task PublishAsync<T>(T message, CancellationToken cancellationToken = default) where T : class
+    {
+        Messages.Add(message);
+        return Task.CompletedTask;
+    }
+}

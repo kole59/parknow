@@ -111,10 +111,21 @@ Gradovi, zone, tipovi vozila, statusi rezervacija i planovi pretplate imaju CRUD
 ## Parkinzi, cijene i vozila
 
 - `/Parkings`: pretraga po nazivu/adresi, gradu, zoni, tipu vozila, slobodnim mjestima za period, favoritima i dijelu mape (granice širine i dužine); odgovor nosi broj slobodnih mjesta, prosječnu ocjenu i da li je parking u favoritima. Admin uređuje parkinge, slike (`/Parkings/{id}/Images`, najviše 10 slika do 5 MB), mjesta (`/ParkingSpots`, `/ParkingSpots/Generate` pravi npr. C01..C10) i tarife (`/Tariffs`, preklapanja se odbijaju).
-- `GET /Parkings/{id}/AvailableSpots?from=&to=` i `GET /Parkings/{id}/PriceEstimate?from=&to=` daju slobodna mjesta i cijenu za period (najmanje 15 minuta, najviše 14 dana, do 90 dana unaprijed, unutar radnog vremena).
+- `GET /Parkings/{id}/AvailableSpots?from=&to=` i `GET /Parkings/{id}/PriceEstimate?from=&to=` daju slobodna mjesta i cijenu za period (po zadanim vrijednostima iz `.env`: najmanje 30 minuta, najviše 7 dana, do 90 dana unaprijed, unutar radnog vremena).
 - Cijena se računa po minuti, u lokalnom vremenu (Europe/Sarajevo). Prednost ima cijena događaja, pa tarifa parkinga, pa tarifa zone; praznikom važi vikend tarifa, a ako je nema osnovna cijena. Dnevni maksimum se primjenjuje na svaki blok od 24 sata. Pravila su pokrivena testovima u `ParkNow.Tests` (`dotnet test ParkNow/ParkNow.Tests`).
 - `/Vehicles`: vozila prijavljenog korisnika, registarska oznaka u formatu `A12-K-345`. Jedno vozilo je zadano; vozilo s historijom rezervacija se arhivira umjesto brisanja.
 - `GET /Geocoding/Search?query=` pretvara adresu u koordinate preko Nominatim servisa (`Geocoding__BaseUrl` i `Geocoding__UserAgent` u `.env`).
+
+## Rezervacije
+
+- Statusi: **Na čekanju → Potvrđeno → Završeno**, a **Otkazano** je dostupno iz prva dva. Logika je u `ReservationStateMachine/`: svako stanje dozvoljava samo svoje akcije, a nedozvoljena vraća 400 (npr. "Rezervacija u statusu Završeno se ne može otkazati."). Svaka promjena upisuje audit (stari i novi status, ko, kada, razlog) i notifikaciju, u jednoj transakciji.
+- `POST /Reservations/Quote` daje razradu cijene (tarife, popust pretplate, promo kod, ukupno). `POST /Reservations` (uloga User) pravi rezervaciju na čekanju; cijenu računa server, a mjesto je blokirano do roka za plaćanje (15 min). Provjera zauzetosti i upis su u serializable transakciji, pa dvije istovremene rezervacije istog mjesta ne mogu proći.
+- `POST /Reservations/{id}/Cancel`: vlasnik otkazuje bez razloga, administrator mora unijeti razlog. Plaćena rezervacija se otkazuje kroz Stripe povrat: 100% ako je 2 h ili više do početka, 50% ako je manje, 0% nakon početka, a administrator uvijek vraća 100%. Iznos se računa od stvarno naplaćenog iznosa. Odgovor nosi `allowedActions`, `isPaid`, `canReview` i `cancelRefundPreview`, pa aplikacije ne računaju pravila same.
+- Potvrda rezervacije dešava se samo na serveru nakon plaćanja (faza 6), nikad kroz endpoint.
+- `ReservationLifecycleService` svake minute otkazuje neplaćene rezervacije kojima je istekao rok ("Isteklo vrijeme za plaćanje"), završava plaćene kojima je prošao kraj i šalje notifikaciju 15 minuta prije kraja.
+- Promo kodovi (`/PromoCodes`, samo admin): procenat ili fiksni iznos, period važenja, najveći broj korištenja i minimalan iznos. Broj korištenja raste tek kad je rezervacija plaćena.
+- Događaji (`/Events`, slika na `/Events/{id}/Image`): otvoren događaj čuva zadani broj mjesta za rezervacije kroz događaj (`eventId`), po posebnoj satnici ako je zadana; zatvoren događaj zatvara parking za javnost u tom periodu.
+- Pravila (rokovi, trajanje, povrat) su u `.env` pod `Reservations__*` i `Refunds__*`.
 
 ## Seed podaci
 

@@ -62,5 +62,32 @@ public static class MappingConfig
             .Ignore(d => d.UserId, d => d.IsActive);
         config.NewConfig<ParkingSpotUpdateRequest, ParkingSpot>()
             .Ignore(d => d.ParkingId);
+
+        // Reservations, promo codes, events
+        config.NewConfig<Reservation, ReservationResponse>()
+            .Map(d => d.UserFullName, s => s.User.FirstName + " " + s.User.LastName)
+            .Map(d => d.ParkingId, s => s.ParkingSpot.ParkingId)
+            .Map(d => d.ParkingName, s => s.ParkingSpot.Parking.Name)
+            .Map(d => d.ParkingAddress, s => s.ParkingSpot.Parking.Address)
+            .Map(d => d.CityName, s => s.ParkingSpot.Parking.City.Name)
+            .Map(d => d.ZoneName, s => s.ParkingSpot.Parking.Zone.Name)
+            .Map(d => d.SpotLabel, s => s.ParkingSpot.Label)
+            .Map(d => d.LicensePlate, s => s.Vehicle.LicensePlate)
+            .Map(d => d.VehicleTypeName, s => s.Vehicle.VehicleType.Name)
+            .Map(d => d.StatusCode, s => s.Status.Code)
+            .Map(d => d.StatusName, s => s.Status.Name)
+            .Map(d => d.StatusColorHex, s => s.Status.ColorHex)
+            .Map(d => d.EventName, s => s.Event != null ? s.Event.Name : null)
+            .Map(d => d.PromoCode, s => s.PromoCode != null ? s.PromoCode.Code : null)
+            .Ignore(d => d.AllowedActions, d => d.AuditLog, d => d.CancelRefundPreview);
+        config.NewConfig<PromoCodeUpsertRequest, PromoCode>()
+            .Ignore(d => d.UsedCount)
+            .Map(d => d.Code, s => s.Code.Trim().ToUpperInvariant());
+        config.NewConfig<Event, EventResponse>()
+            .Map(d => d.ParkingName, s => s.Parking.Name)
+            .Map(d => d.CityName, s => s.Parking.City.Name)
+            .Map(d => d.HasImage, s => s.Image != null && s.Image.Length > 0);
+        config.NewConfig<EventUpsertRequest, Event>()
+            .Ignore(d => d.Image, d => d.ImageMimeType, d => d.CreatedAt);
     }
 }
