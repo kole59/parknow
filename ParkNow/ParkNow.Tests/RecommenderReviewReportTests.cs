@@ -207,3 +207,29 @@ public class RecommenderReviewReportTests : IDisposable
         Assert.True(dashboard.TopParkings.Count <= DashboardService.TopCount);
     }
 }
+
+public class UserStatsTests : IDisposable
+{
+    private readonly ReservationTestHost _host = new();
+
+    public void Dispose() => _host.Dispose();
+
+    [Fact]
+    public async Task Stats_count_reservations_and_spending_of_the_signed_in_user_only()
+    {
+        const int mobile = 2;
+        _host.User.SignIn(mobile);
+
+        var stats = await _host.Users.GetMyStatsAsync();
+
+        var db = _host.Db;
+        var expectedCount = await db.Reservations.CountAsync(r => r.UserId == mobile);
+        var paid = await db.Payments.Where(p => p.UserId == mobile && p.ReservationId != null && p.AmountReceived != null).SumAsync(p => p.AmountReceived!.Value);
+        var refunded = await db.Refunds.Where(r => r.Reservation.UserId == mobile && r.Status == RefundStatus.Succeeded).SumAsync(r => r.Amount);
+
+        Assert.Equal(expectedCount, stats.ReservationCount);
+        Assert.True(stats.ReservationCount > 0);
+        Assert.Equal(paid - refunded, stats.TotalSpent);
+        Assert.NotNull(stats.FavoriteParkingName);
+    }
+}

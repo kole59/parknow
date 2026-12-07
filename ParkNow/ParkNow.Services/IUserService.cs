@@ -17,6 +17,9 @@ public interface IUserService : IBaseCRUDService<UserResponse, UserSearch, UserI
 
     Task<UserResponse> GetMeAsync(CancellationToken cancellationToken = default);
 
+    /// <summary>Reservation count, money spent and the most used parking of the signed-in user.</summary>
+    Task<UserStatsResponse> GetMyStatsAsync(CancellationToken cancellationToken = default);
+
     Task<UserResponse> UpdateMeAsync(MyProfileUpdateRequest request, CancellationToken cancellationToken = default);
 
     Task ChangeMyPasswordAsync(UserPasswordChangeRequest request, CancellationToken cancellationToken = default);

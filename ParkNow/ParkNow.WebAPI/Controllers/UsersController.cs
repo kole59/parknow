@@ -47,6 +47,10 @@ public class UsersController : BaseCRUDController<UserResponse, UserSearch, User
     public Task<UserResponse> GetMe(CancellationToken cancellationToken)
         => _service.GetMeAsync(cancellationToken);
 
+    [HttpGet("Me/Stats")]
+    public Task<UserStatsResponse> GetMyStats(CancellationToken cancellationToken)
+        => _service.GetMyStatsAsync(cancellationToken);
+
     [HttpPut("Me")]
     public Task<UserResponse> UpdateMe([FromBody] MyProfileUpdateRequest request, CancellationToken cancellationToken)
         => _service.UpdateMeAsync(request, cancellationToken);

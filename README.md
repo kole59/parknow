@@ -99,6 +99,18 @@ flutter run --dart-define=API_BASE_URL=http://10.0.2.2:5121/
 - Flutter 3.50 koristi paket `material_ui` umjesto `package:flutter/material.dart`. Paketi građeni na starom `material` API-ju (npr. `flutter_form_builder`, `PdfPreview` iz `printing`) nisu kompatibilni, pa su forme rađene s običnim `Form` validatorima, a pregled PDF-a crta stranice preko `Printing.raster`.
 - Testovi: `flutter test` (formatiranje, validatori, ekran za prijavu).
 
+## Mobilna aplikacija (korisnici)
+
+`ParkNow/UI/parknow_mobile`, Flutter za Android. Prijava je za korisnike s ulogom User (npr. `mobile` / `test`); novi korisnik se može registrovati u aplikaciji.
+
+- **Donja navigacija:** Mapa, Rezervacije, Favoriti, Notifikacije (broj nepročitanih) i Profil.
+- **Mapa:** OpenStreetMap s markerima (zeleno ima slobodnih mjesta u narednih sat, crveno popunjeno), filteri grad i zona, kartica parkinga na dodir i "Preporučeno za vas" s razlozima. Markeri se osvježavaju uživo kad se promijeni zauzetost.
+- **Rezervacija:** termin, vozilo (zadano je unaprijed odabrano), slobodno mjesto, promo kod i razrada cijene sa servera (`POST /Reservations/Quote`). Ako nema slobodnih mjesta, aplikacija nudi slične parkinge. Nakon potvrde rezervacija čeka plaćanje 15 minuta.
+- **Plaćanje:** Stripe Payment Sheet u aplikaciji (testna kartica `4242 4242 4242 4242`). "Plaćeno" se prikazuje tek kad server potvrdi uplatu (webhook ili `/Payments/{id}/Verify`).
+- **Rezervacije:** lista sa statusima u boji, filter po statusu i datumu, detalji s mapom, QR kodom za potvrđenu rezervaciju, historijom statusa, otkazivanjem uz iznos povrata i recenzijom. Na tabletu (širina od 840 px) lista i detalji su jedno pored drugog.
+- **Ostalo:** vozila (BiH format oznake A12-K-345), favoriti, pretplate (kupovina i obnova uz plaćanje), eventi, notifikacije, obavijesti, moje recenzije, profil sa slikom i statistikom (`GET /Users/Me/Stats`), promjena lozinke, zaboravljena lozinka (kod na e-mail), deaktivacija naloga.
+- Testovi: `flutter test`.
+
 ## Pristupni podaci
 
 Nalozi se kreiraju automatski pri prvom pokretanju API-ja (migracija sa seed podacima).

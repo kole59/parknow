@@ -3,6 +3,7 @@ using MapsterMapper;
 using Microsoft.EntityFrameworkCore;
 using ParkNow.Common.Services.Crypto;
 using ParkNow.Model.Constants;
+using ParkNow.Model.Enums;
 using ParkNow.Model.Exceptions;
 using ParkNow.Model.Requests;
 using ParkNow.Model.Responses;
@@ -263,6 +264,36 @@ public class UserService : BaseCRUDService<User, UserResponse, UserSearch, UserI
     public Task<UserResponse> GetMeAsync(CancellationToken cancellationToken = default)
     {
         return GetByIdAsync(_currentUser.GetRequiredUserId(), cancellationToken);
+    }
+
+    public async Task<UserStatsResponse> GetMyStatsAsync(CancellationToken cancellationToken = default)
+    {
+        var userId = _currentUser.GetRequiredUserId();
+        var reservations = _dbContext.Reservations.AsNoTracking().Where(r => r.UserId == userId);
+
+        var paid = await _dbContext.Payments.AsNoTracking()
+            .Where(p => p.UserId == userId && p.ReservationId != null && p.AmountReceived != null)
+            .SumAsync(p => (decimal?)p.AmountReceived, cancellationToken) ?? 0;
+        var refunded = await _dbContext.Refunds.AsNoTracking()
+            .Where(r => r.Reservation.UserId == userId && r.Status == RefundStatus.Succeeded)
+            .SumAsync(r => (decimal?)r.Amount, cancellationToken) ?? 0;
+
+        var favorite = await reservations
+            .Where(r => r.Status.Code != ReservationStatusCode.Cancelled)
+            .GroupBy(r => new { r.ParkingSpot.ParkingId, r.ParkingSpot.Parking.Name })
+            .OrderByDescending(g => g.Count())
+            .ThenBy(g => g.Key.Name)
+            .Select(g => g.Key)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return new UserStatsResponse
+        {
+            ReservationCount = await reservations.CountAsync(cancellationToken),
+            CompletedCount = await reservations.CountAsync(r => r.Status.Code == ReservationStatusCode.Completed, cancellationToken),
+            TotalSpent = Math.Max(0, paid - refunded),
+            FavoriteParkingId = favorite?.ParkingId,
+            FavoriteParkingName = favorite?.Name,
+        };
     }
 
     public async Task<UserResponse> UpdateMeAsync(MyProfileUpdateRequest request, CancellationToken cancellationToken = default)
