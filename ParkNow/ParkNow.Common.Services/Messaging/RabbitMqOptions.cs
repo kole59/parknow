@@ -1,4 +1,4 @@
-namespace ParkNow.Worker.Options;
+namespace ParkNow.Common.Services.Messaging;
 
 /// <summary>
 /// Bound from the RabbitMQ__* variables in .env.

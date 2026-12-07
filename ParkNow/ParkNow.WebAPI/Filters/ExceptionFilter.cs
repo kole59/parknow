@@ -48,6 +48,12 @@ public class ExceptionFilter : ExceptionFilterAttribute
                 _logger.LogInformation("Not found on {Path}: {Message}", context.HttpContext.Request.Path, notFound.Message);
                 break;
 
+            case UnauthorizedException unauthorized:
+                errors["unauthorized"] = new List<string> { unauthorized.Message };
+                status = HttpStatusCode.Unauthorized;
+                _logger.LogWarning("Unauthorized on {Path}: {Message}", context.HttpContext.Request.Path, unauthorized.Message);
+                break;
+
             case ForbiddenException forbidden:
                 errors["forbidden"] = new List<string> { forbidden.Message };
                 status = HttpStatusCode.Forbidden;
