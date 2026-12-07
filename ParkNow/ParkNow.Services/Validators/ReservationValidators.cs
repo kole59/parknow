@@ -84,3 +84,33 @@ public class AnnouncementUpsertRequestValidator : AbstractValidator<Announcement
             .MaximumLength(4000).WithMessage("Tekst može imati najviše 4000 znakova.");
     }
 }
+
+public static class ReviewRules
+{
+    public const int MaxCommentLength = 1000;
+
+    public static IRuleBuilderOptions<T, int> Stars<T>(this IRuleBuilder<T, int> rule)
+        => rule.InclusiveBetween(1, 5).WithMessage("Ocjena mora biti od 1 do 5.");
+
+    public static IRuleBuilderOptions<T, string?> ReviewComment<T>(this IRuleBuilder<T, string?> rule)
+        => rule.MaximumLength(MaxCommentLength).WithMessage($"Komentar može imati najviše {MaxCommentLength} znakova.");
+}
+
+public class ReviewInsertRequestValidator : AbstractValidator<ReviewInsertRequest>
+{
+    public ReviewInsertRequestValidator()
+    {
+        RuleFor(x => x.ReservationId).GreaterThan(0).WithMessage("Odaberite rezervaciju.");
+        RuleFor(x => x.Rating).Stars();
+        RuleFor(x => x.Comment).ReviewComment();
+    }
+}
+
+public class ReviewUpdateRequestValidator : AbstractValidator<ReviewUpdateRequest>
+{
+    public ReviewUpdateRequestValidator()
+    {
+        RuleFor(x => x.Rating).Stars();
+        RuleFor(x => x.Comment).ReviewComment();
+    }
+}

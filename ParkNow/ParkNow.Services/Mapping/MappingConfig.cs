@@ -107,6 +107,9 @@ public static class MappingConfig
             .Ignore(d => d.CanPay, d => d.CanRenew);
 
         // Notifications and announcements
+        config.NewConfig<Review, ReviewResponse>()
+            .Map(d => d.UserDisplayName, s => s.User.FirstName + " " + (s.User.LastName.Length > 0 ? s.User.LastName.Substring(0, 1) + "." : ""))
+            .Map(d => d.ParkingName, s => s.Parking.Name);
         config.NewConfig<Announcement, AnnouncementResponse>()
             .Map(d => d.CityName, s => s.City != null ? s.City.Name : null)
             .Map(d => d.CreatedByName, s => s.CreatedByUser.FirstName + " " + s.CreatedByUser.LastName)

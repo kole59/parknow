@@ -163,9 +163,12 @@ public class ReservationService : BaseReadService<Reservation, ReservationRespon
             .GroupBy(r => r.ReservationId)
             .Select(g => new { ReservationId = g.Key, Amount = g.Sum(r => r.Amount) })
             .ToDictionaryAsync(x => x.ReservationId, x => x.Amount, cancellationToken);
-        var reviewed = await _dbContext.Reviews.AsNoTracking()
-            .Where(r => ids.Contains(r.ReservationId))
-            .Select(r => r.ReservationId)
+        // One review per user and parking, so any reservation at an already reviewed parking counts as reviewed.
+        var userIds = items.Select(i => i.UserId).Distinct().ToList();
+        var parkingIds = items.Select(i => i.ParkingId).Distinct().ToList();
+        var reviewedPairs = await _dbContext.Reviews.AsNoTracking()
+            .Where(r => userIds.Contains(r.UserId) && parkingIds.Contains(r.ParkingId))
+            .Select(r => new { r.UserId, r.ParkingId })
             .ToListAsync(cancellationToken);
 
         var userId = _currentUser.GetUserId();
@@ -180,7 +183,7 @@ public class ReservationService : BaseReadService<Reservation, ReservationRespon
 
             var isOwner = userId == item.UserId;
             var stub = new Reservation { UserId = item.UserId, StartTime = item.StartTime, EndTime = item.EndTime, PaymentDeadline = item.PaymentDeadline };
-            var context = new ReservationActionContext(isOwner, isAdmin, item.IsPaid, reviewed.Contains(item.Id), now);
+            var context = new ReservationActionContext(isOwner, isAdmin, item.IsPaid, reviewedPairs.Any(p => p.UserId == item.UserId && p.ParkingId == item.ParkingId), now);
             item.AllowedActions = _states.Get(item.StatusCode).GetAllowedActions(stub, context).ToList();
             item.CanReview = item.AllowedActions.Contains(ReservationActions.Review);
 
