@@ -86,6 +86,19 @@ flutter run --dart-define=API_BASE_URL=http://10.0.2.2:5121/
 `10.0.2.2` je adresa računara iz Android emulatora. Adresa API-ja se u aplikaciji čita preko
 `String.fromEnvironment('API_BASE_URL')` u `lib/config/app_config.dart`.
 
+## Desktop aplikacija (administracija)
+
+`ParkNow/UI/parknow_desktop`, Flutter za Windows. Prijava je dozvoljena samo korisnicima s ulogom Admin (npr. `desktop` / `test`).
+
+- **Pregled:** dashboard (kartice, graf zadnjih 14 dana, top 5 parkinga, zadnje rezervacije, osvježava se uživo preko SignalR-a), notifikacije administratora, PDF izvještaji (pregled, preuzimanje i štampa).
+- **Poslovanje:** rezervacije (pretraga, detalji s cijenom, plaćanjem i historijom statusa, otkazivanje uz pregled povrata), parkinzi (mapa za lokaciju, slike, generisanje parking mjesta), tarife za zone i parkinge, eventi, promo kodovi, pretplate, recenzije i obavijesti.
+- **Korisnici:** pretraga, dodavanje, uloge, blokiranje i promjena lozinke; moj profil.
+- **Šifarnici:** gradovi, zone, tipovi vozila, statusi rezervacije i planovi pretplate (CRUD).
+- Sve liste imaju pretragu, filtere i straničenje (15 po stranici). Brisanje je onemogućeno uz objašnjenje kad je zapis vezan za druge podatke.
+- Struktura prati referentni projekt: `models/` (json_serializable), `providers/` (`BaseProvider` s JWT-om i automatskim osvježavanjem tokena), `screens/`, `widgets/`, `layouts/master_screen.dart`.
+- Flutter 3.50 koristi paket `material_ui` umjesto `package:flutter/material.dart`. Paketi građeni na starom `material` API-ju (npr. `flutter_form_builder`, `PdfPreview` iz `printing`) nisu kompatibilni, pa su forme rađene s običnim `Form` validatorima, a pregled PDF-a crta stranice preko `Printing.raster`.
+- Testovi: `flutter test` (formatiranje, validatori, ekran za prijavu).
+
 ## Pristupni podaci
 
 Nalozi se kreiraju automatski pri prvom pokretanju API-ja (migracija sa seed podacima).
