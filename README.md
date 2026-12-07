@@ -87,9 +87,20 @@ flutter run --dart-define=API_BASE_URL=http://10.0.2.2:5121/
 
 ## Pristupni podaci
 
-Korisnički nalozi se dodaju sa seed podacima u narednoj fazi.
+Nalozi se kreiraju automatski pri prvom pokretanju API-ja (migracija sa seed podacima).
 
 | Kontekst | Korisničko ime | Lozinka |
 | --- | --- | --- |
 | Desktop verzija | desktop | test |
 | Mobilna verzija | mobile | test |
+
+Ostali seed korisnici (npr. `amina.hodzic`, `lejla.kovacevic`) također imaju lozinku `test`.
+
+## Seed podaci
+
+Baza `230104` se kreira i puni pri prvom pokretanju API-ja (`InitialCreate` migracija):
+8 gradova, 18 zona, 20 parkinga sa slikama, 598 parking mjesta, tarife po zonama,
+12 korisnika, ~150 historijskih rezervacija sa audit logom, plaćanjima i povratima,
+recenzije, favoriti, pretplate, promo kodovi, događaji, obavijesti i notifikacije.
+Slike se nalaze u `ParkNow.Services/SeedImages` i upisuju se u bazu pri prvom pokretanju.
+Seed se generiše determinističkom skriptom `tools/seed-generator/gen.py`.

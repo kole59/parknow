@@ -110,6 +110,8 @@ try
     {
         var dbContext = scope.ServiceProvider.GetRequiredService<ParkNowDbContext>();
         await dbContext.Database.MigrateAsync();
+        var seedLogger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(SeedImageLoader));
+        await SeedImageLoader.LoadAsync(dbContext, seedLogger);
     }
 
     app.UseSerilogRequestLogging();

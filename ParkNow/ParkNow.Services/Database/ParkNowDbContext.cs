@@ -8,10 +8,49 @@ public partial class ParkNowDbContext : DbContext
     {
     }
 
+    // Reference tables
+    public DbSet<City> Cities => Set<City>();
+    public DbSet<Zone> Zones => Set<Zone>();
+    public DbSet<VehicleType> VehicleTypes => Set<VehicleType>();
+    public DbSet<ReservationStatus> ReservationStatuses => Set<ReservationStatus>();
+    public DbSet<SubscriptionPlan> SubscriptionPlans => Set<SubscriptionPlan>();
+    public DbSet<Role> Roles => Set<Role>();
+    public DbSet<UserRole> UserRoles => Set<UserRole>();
+    public DbSet<Favorite> Favorites => Set<Favorite>();
+
+    // Main tables
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Parking> Parkings => Set<Parking>();
+    public DbSet<ParkingImage> ParkingImages => Set<ParkingImage>();
+    public DbSet<ParkingSpot> ParkingSpots => Set<ParkingSpot>();
+    public DbSet<Tariff> Tariffs => Set<Tariff>();
+    public DbSet<Vehicle> Vehicles => Set<Vehicle>();
+    public DbSet<Reservation> Reservations => Set<Reservation>();
+    public DbSet<ReservationAuditLog> ReservationAuditLogs => Set<ReservationAuditLog>();
+    public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<Refund> Refunds => Set<Refund>();
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<Review> Reviews => Set<Review>();
+    public DbSet<Subscription> Subscriptions => Set<Subscription>();
+    public DbSet<PromoCode> PromoCodes => Set<PromoCode>();
+    public DbSet<Event> Events => Set<Event>();
+    public DbSet<Announcement> Announcements => Set<Announcement>();
+
+    // Infrastructure tables
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<RevokedAccessToken> RevokedAccessTokens => Set<RevokedAccessToken>();
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Properties<decimal>().HavePrecision(18, 2);
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
         CreateConfiguration(modelBuilder);
+        SeedData(modelBuilder);
     }
 
     public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
