@@ -3,7 +3,7 @@ namespace ParkNow.Model.Responses;
 /// <summary>
 /// User without password data. The profile image is served separately by GET /Users/{id}/ProfileImage.
 /// </summary>
-public class UserResponse
+public class UserResponse : IDeletableResponse
 {
     public int Id { get; set; }
 

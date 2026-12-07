@@ -73,6 +73,12 @@ try
     // Domain services
     builder.Services.AddScoped<IUserService, UserService>();
     builder.Services.AddScoped<IRoleService, RoleService>();
+    builder.Services.AddScoped<ICityService, CityService>();
+    builder.Services.AddScoped<IZoneService, ZoneService>();
+    builder.Services.AddScoped<IVehicleTypeService, VehicleTypeService>();
+    builder.Services.AddScoped<IReservationStatusService, ReservationStatusService>();
+    builder.Services.AddScoped<ISubscriptionPlanService, SubscriptionPlanService>();
+    builder.Services.AddScoped<IFavoriteService, FavoriteService>();
 
     // FluentValidation validators from ParkNow.Services
     builder.Services.AddValidatorsFromAssemblyContaining<UserInsertRequestValidator>();
