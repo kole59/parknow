@@ -13,5 +13,8 @@ public class StripeOptions
 
     public string WebhookSecret { get; set; } = string.Empty;
 
+    /// <summary>File with the signing secret written by the stripe-cli container; used when WebhookSecret is empty.</summary>
+    public string WebhookSecretFile { get; set; } = string.Empty;
+
     public string Currency { get; set; } = "bam";
 }

@@ -89,5 +89,21 @@ public static class MappingConfig
             .Map(d => d.HasImage, s => s.Image != null && s.Image.Length > 0);
         config.NewConfig<EventUpsertRequest, Event>()
             .Ignore(d => d.Image, d => d.ImageMimeType, d => d.CreatedAt);
+
+        // Payments and subscriptions
+        config.NewConfig<Payment, PaymentResponse>()
+            .Map(d => d.UserFullName, s => s.User.FirstName + " " + s.User.LastName)
+            .Map(d => d.ReservationCode, s => s.Reservation != null ? s.Reservation.Code : null)
+            .Map(d => d.ReservationStatus, s => s.Reservation != null ? s.Reservation.Status.Code : (ParkNow.Model.Enums.ReservationStatusCode?)null)
+            .Map(d => d.SubscriptionStatus, s => s.Subscription != null ? s.Subscription.Status : (ParkNow.Model.Enums.SubscriptionStatus?)null)
+            .Ignore(d => d.AmountRefunded);
+        config.NewConfig<Subscription, SubscriptionResponse>()
+            .Map(d => d.UserFullName, s => s.User.FirstName + " " + s.User.LastName)
+            .Map(d => d.PlanName, s => s.SubscriptionPlan.Name)
+            .Map(d => d.DurationDays, s => s.SubscriptionPlan.DurationDays)
+            .Map(d => d.ParkingName, s => s.Parking != null ? s.Parking.Name : null)
+            .Map(d => d.ZoneName, s => s.Zone != null ? s.Zone.Name : null)
+            .Map(d => d.CityName, s => s.Parking != null ? s.Parking.City.Name : s.Zone != null ? s.Zone.City.Name : string.Empty)
+            .Ignore(d => d.CanPay, d => d.CanRenew);
     }
 }

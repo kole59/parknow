@@ -262,28 +262,45 @@ public class ReservationService : BaseReadService<Reservation, ReservationRespon
 
         _logger.LogInformation("Reservation {Id} cancelled by user {UserId}, refund {Amount}", id, actor.UserId, result.RefundAmount);
         await PublishStatusChangedAsync(id, oldStatus, null, result.RefundAmount, cancellationToken);
+        if (result.RefundAmount > 0)
+        {
+            await PublishRefundIssuedAsync(id, cancellationToken);
+        }
+
         return await GetByIdAsync(id, cancellationToken);
     }
 
     public async Task ConfirmPaymentAsync(int reservationId, CancellationToken cancellationToken = default)
     {
-        string oldStatus;
+        string? oldStatus;
         await using (var transaction = await BeginTransactionAsync(IsolationLevel.ReadCommitted, cancellationToken))
         {
-            var reservation = await LoadForChangeAsync(reservationId, cancellationToken);
-            if (reservation.Status.Code == ReservationStatusCode.Confirmed)
-            {
-                return; // Idempotent: webhook and verification may both arrive.
-            }
-
-            oldStatus = reservation.Status.Name;
-            await _states.Get(reservation.Status.Code).ConfirmPaymentAsync(reservation, cancellationToken);
-            await _dbContext.SaveChangesAsync(cancellationToken);
+            oldStatus = await ConfirmPaymentInCurrentTransactionAsync(reservationId, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
         }
 
-        await PublishStatusChangedAsync(reservationId, oldStatus, null, null, cancellationToken);
+        if (oldStatus != null)
+        {
+            await PublishStatusChangedAsync(reservationId, oldStatus, cancellationToken);
+        }
     }
+
+    public async Task<string?> ConfirmPaymentInCurrentTransactionAsync(int reservationId, CancellationToken cancellationToken = default)
+    {
+        var reservation = await LoadForChangeAsync(reservationId, cancellationToken);
+        if (reservation.Status.Code == ReservationStatusCode.Confirmed)
+        {
+            return null; // Idempotent: webhook and verification may both arrive.
+        }
+
+        var oldStatus = reservation.Status.Name;
+        await _states.Get(reservation.Status.Code).ConfirmPaymentAsync(reservation, cancellationToken);
+        await _dbContext.SaveChangesAsync(cancellationToken);
+        return oldStatus;
+    }
+
+    public Task PublishStatusChangedAsync(int reservationId, string? oldStatus, CancellationToken cancellationToken = default)
+        => PublishStatusChangedAsync(reservationId, oldStatus, null, null, cancellationToken);
 
     public async Task<int> ExpireOverdueAsync(CancellationToken cancellationToken = default)
     {
@@ -434,6 +451,34 @@ public class ReservationService : BaseReadService<Reservation, ReservationRespon
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogError(ex, "ReservationStatusChanged for {Id} was not published", reservationId);
+        }
+    }
+
+    private async Task PublishRefundIssuedAsync(int reservationId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var message = await _dbContext.Refunds.AsNoTracking()
+                .Where(r => r.ReservationId == reservationId)
+                .OrderByDescending(r => r.Id)
+                .Select(r => new RefundIssued
+                {
+                    RefundId = r.Id,
+                    UserId = r.Reservation.UserId,
+                    Email = r.Reservation.User.Email,
+                    FirstName = r.Reservation.User.FirstName,
+                    ReservationCode = r.Reservation.Code,
+                    Amount = r.Amount,
+                    Percent = r.Percent,
+                    Reason = r.Reason,
+                    IssuedAt = r.CreatedAt
+                })
+                .FirstAsync(cancellationToken);
+            await _publisher.PublishAsync(message, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogError(ex, "RefundIssued for reservation {Id} was not published", reservationId);
         }
     }
 }
