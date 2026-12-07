@@ -47,3 +47,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // MaterialComponents theme for the Stripe Payment Sheet (styles.xml).
+    implementation("com.google.android.material:material:1.12.0")
+}

@@ -1,3 +1,5 @@
+using ParkNow.Common.Services.Crypto;
+using ParkNow.Services.Access;
 using FluentValidation;
 using Mapster;
 using MapsterMapper;
@@ -79,6 +81,10 @@ public sealed class ReservationTestHost : IDisposable
         services.AddScoped<IParkingRecommendationService, ParkingRecommendationService>();
         services.AddScoped<IReportService, ReportService>();
         services.AddScoped<IDashboardService, DashboardService>();
+        services.AddOptions<JwtOptions>();
+        services.AddSingleton<ICryptoService, CryptoService>();
+        services.AddScoped<IRefreshTokenService, RefreshTokenService>();
+        services.AddScoped<IUserService, UserService>();
 
         _root = services.BuildServiceProvider();
         _scope = _root.CreateScope();
@@ -112,6 +118,8 @@ public sealed class ReservationTestHost : IDisposable
     public IParkingRecommendationService Recommender => _scope.ServiceProvider.GetRequiredService<IParkingRecommendationService>();
 
     public IReportService Reports => _scope.ServiceProvider.GetRequiredService<IReportService>();
+
+    public IUserService Users => _scope.ServiceProvider.GetRequiredService<IUserService>();
 
     public IDashboardService Dashboard => _scope.ServiceProvider.GetRequiredService<IDashboardService>();
 

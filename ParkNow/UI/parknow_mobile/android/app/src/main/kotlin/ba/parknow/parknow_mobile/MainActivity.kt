@@ -1,5 +1,6 @@
 package ba.parknow.parknow_mobile
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 
-class MainActivity : FlutterActivity()
+// flutter_stripe needs a FragmentActivity to show the Payment Sheet.
+class MainActivity : FlutterFragmentActivity()

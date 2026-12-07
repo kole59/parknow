@@ -1,7 +1,34 @@
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
-void main() {
-  runApp(const ParkNowApp());
+import 'providers/auth_provider.dart';
+import 'providers/notification_provider.dart';
+import 'screens/login_screen.dart';
+import 'services/realtime_service.dart';
+
+final navigatorKey = GlobalKey<NavigatorState>();
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await initializeDateFormatting('bs');
+
+  // When the refresh token is no longer valid, return to the login screen.
+  AuthProvider.onSessionExpired = () {
+    AuthProvider.clear();
+    navigatorKey.currentState?.pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const LoginScreen(sessionExpired: true)), (_) => false);
+  };
+
+  runApp(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider(create: (_) => AuthProvider()),
+        ChangeNotifierProvider(create: (_) => NotificationProvider()),
+        ChangeNotifierProvider(create: (_) => RealtimeService()),
+      ],
+      child: const ParkNowApp(),
+    ),
+  );
 }
 
 class ParkNowApp extends StatelessWidget {
@@ -11,36 +38,17 @@ class ParkNowApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'PARKNOW BIH',
+      navigatorKey: navigatorKey,
       debugShowCheckedModeBanner: false,
+      locale: const Locale('bs'),
+      supportedLocales: const [Locale('bs'), Locale('en')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF1565C0)),
         useMaterial3: true,
+        inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
       ),
-      home: const StartScreen(),
-    );
-  }
-}
-
-/// Temporary start screen; replaced by the login screen when authentication is added.
-class StartScreen extends StatelessWidget {
-  const StartScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Scaffold(
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.local_parking, size: 72, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(height: 16),
-            Text('PARKNOW BIH', style: textTheme.headlineMedium),
-            const SizedBox(height: 8),
-            Text('Rezervacija parking mjesta u BiH', style: textTheme.bodyLarge),
-          ],
-        ),
-      ),
+      home: const LoginScreen(),
     );
   }
 }
