@@ -1,3 +1,4 @@
+using ParkNow.Services.Formatting;
 using Microsoft.EntityFrameworkCore;
 using ParkNow.Model.Enums;
 using ParkNow.Model.Exceptions;
@@ -88,7 +89,7 @@ public class ReservationPricingService : IReservationPricingService
             var afterSubscription = basePrice - DiscountCalculator.Apply(basePrice, subscriptionPercent, null, 0).SubscriptionDiscount;
             if (promo.MinReservationAmount.HasValue && afterSubscription < promo.MinReservationAmount)
             {
-                throw new ClientException($"Promo kod \"{code}\" važi za rezervacije od najmanje {promo.MinReservationAmount:0.00} KM.");
+                throw new ClientException($"Promo kod \"{code}\" važi za rezervacije od najmanje {BsFormat.Money(promo.MinReservationAmount ?? 0)}.");
             }
 
             promoType = promo.DiscountType;

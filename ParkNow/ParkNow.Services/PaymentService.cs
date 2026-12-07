@@ -1,3 +1,4 @@
+using ParkNow.Services.Formatting;
 using System.Data;
 using MapsterMapper;
 using Microsoft.Data.SqlClient;
@@ -289,7 +290,7 @@ public class PaymentService : BaseReadService<Payment, PaymentResponse, PaymentS
             {
                 _logger.LogWarning("Payment {PaymentId}: received {Received}, expected {Expected}", paymentId, intent.AmountReceived, payment.Amount);
                 payment.Status = PaymentStatus.Failed;
-                payment.FailureMessage = $"Primljeni iznos ({intent.AmountReceived:0.00}) ne odgovara očekivanom ({payment.Amount:0.00}).";
+                payment.FailureMessage = $"Primljeni iznos ({BsFormat.Money(intent.AmountReceived)}) ne odgovara očekivanom ({BsFormat.Money(payment.Amount)}).";
                 await _dbContext.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
                 return;
@@ -378,10 +379,10 @@ public class PaymentService : BaseReadService<Payment, PaymentResponse, PaymentS
             ReservationId = reservation.Id,
             Type = NotificationType.RefundIssued,
             Title = "Povrat novca",
-            Body = $"Plaćanje za rezervaciju {reservation.Code} je stiglo nakon isteka roka, pa je cijeli iznos ({amount:0.00} KM) vraćen."
+            Body = $"Plaćanje za rezervaciju {reservation.Code} je stiglo nakon isteka roka, pa je cijeli iznos ({BsFormat.Money(amount)}) vraćen."
         });
         await AdminNotifications.AddAsync(_dbContext, NotificationType.RefundIssued, "Automatski povrat novca",
-            $"Plaćanje za rezervaciju {reservation.Code} stiglo je nakon isteka roka; vraćeno {amount:0.00} KM.", reservation.Id, cancellationToken);
+            $"Plaćanje za rezervaciju {reservation.Code} stiglo je nakon isteka roka; vraćeno {BsFormat.Money(amount)}.", reservation.Id, cancellationToken);
         await _dbContext.SaveChangesAsync(cancellationToken);
         return amount;
     }

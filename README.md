@@ -10,8 +10,6 @@ Seminarski rad iz predmeta Razvoj softvera II, Fakultet informacijskih tehnologi
 | Desktop aplikacija (administracija) | Flutter (Windows) | `ParkNow/UI/parknow_desktop` |
 | Mobilna aplikacija (klijenti) | Flutter (Android) | `ParkNow/UI/parknow_mobile` |
 
-> Projekat je u izradi. Ovaj README se dopunjuje sa svakom fazom i uvijek opisuje stvarno stanje koda.
-
 ## Struktura rješenja
 
 ```
@@ -23,7 +21,7 @@ ParkNow/
 ├─ ParkNow.Worker/           pomoćni servis koji troši RabbitMQ poruke
 ├─ UI/parknow_desktop/       Flutter desktop
 ├─ UI/parknow_mobile/        Flutter mobile
-├─ docker-compose.yml        SQL Server, RabbitMQ, API, Worker
+├─ docker-compose.yml        SQL Server, RabbitMQ, API, Worker, Mailpit, Stripe CLI
 └─ .env-tajne.zip            konfiguracija (šifra: fit)
 ```
 
@@ -86,6 +84,23 @@ flutter run --dart-define=API_BASE_URL=http://10.0.2.2:5121/
 `10.0.2.2` je adresa računara iz Android emulatora. Adresa API-ja se u aplikaciji čita preko
 `String.fromEnvironment('API_BASE_URL')` u `lib/config/app_config.dart`.
 
+### 5. Gotove aplikacije iz releasa
+
+Na stranici [Releases](https://github.com/kole59/parknow/releases) su gotove verzije, pa Flutter nije potreban:
+
+- `parknow-mobile.apk`: u Android emulatoru (AVD) obrisati staru verziju aplikacije, pa APK prevući u prozor emulatora. Aplikacija se spaja na `http://10.0.2.2:5121/`, odnosno na API pokrenut na istom računaru.
+- `parknow-desktop-windows.zip`: raspakovati i pokrenuti `parknow_desktop.exe`. Aplikacija se spaja na `http://localhost:5121/`.
+
+Oba fajla pravi GitHub Actions (`.github/workflows/build-apps.yml`) za svaki tag `v*`.
+
+### Testovi
+
+```bash
+dotnet test ParkNow/ParkNow.Tests
+cd ParkNow/UI/parknow_desktop && flutter test
+cd ParkNow/UI/parknow_mobile && flutter test
+```
+
 ## Desktop aplikacija (administracija)
 
 `ParkNow/UI/parknow_desktop`, Flutter za Windows. Prijava je dozvoljena samo korisnicima s ulogom Admin (npr. `desktop` / `test`).
@@ -127,7 +142,7 @@ Ostali seed korisnici (npr. `amina.hodzic`, `lejla.kovacevic`) također imaju lo
 - `POST /Access/Login` vraća access token (JWT, 15 min) i refresh token (7 dana). Polje `client` (`desktop` ili `mobile`) provjerava ulogu: desktop prima samo administratore.
 - `POST /Access/Refresh` mijenja refresh token novim (stari postaje nevažeći), `POST /Access/Logout` poništava i access i refresh token na serveru.
 - `POST /Access/ForgotPassword` šalje 6-cifreni kod (važi 15 minuta) preko RabbitMQ-a, a Worker ga šalje e-mailom; `POST /Access/ResetPassword` postavlja novu lozinku.
-- Izuzeci od `[Authorize]`: login, registracija, refresh, zaboravljena i reset lozinke (ograničeni na 20 zahtjeva u minuti po IP adresi) `GET /Cities` (lista gradova za registraciju prije prijave), `/health` i `POST /Payments/Webhook`. Webhook zove Stripe, pa umjesto JWT-a odbija svaki zahtjev bez ispravnog `Stripe-Signature` potpisa.
+- Izuzeci od `[Authorize]`: login, registracija, refresh, zaboravljena i reset lozinke (ograničeni na 20 zahtjeva u minuti po IP adresi), `GET /Cities` (lista gradova za registraciju prije prijave), `/health` i `POST /Payments/Webhook`. Webhook zove Stripe, pa umjesto JWT-a odbija svaki zahtjev bez ispravnog `Stripe-Signature` potpisa.
 - Admin endpointi (`/Users`, `/Roles`) vraćaju 403 za korisnika bez uloge Admin; vlastiti profil je na `/Users/Me`.
 
 ## Referentni podaci

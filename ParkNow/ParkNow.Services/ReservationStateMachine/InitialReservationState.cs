@@ -1,3 +1,4 @@
+using ParkNow.Services.Formatting;
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using ParkNow.Model.Enums;
@@ -124,7 +125,7 @@ public class InitialReservationState : BaseReservationState
         await TransitionAsync(reservation, ReservationStatusCode.Pending, new ReservationActor(userId, false), null,
             NotificationType.ReservationCreated,
             "Rezervacija kreirana",
-            $"Rezervacija {reservation.Code} ({spot.Parking.Name}, mjesto {spot.Label}) čeka plaćanje {reservation.TotalPrice:0.00} KM do {LocalFormat(reservation.PaymentDeadline.Value)}.",
+            $"Rezervacija {reservation.Code} ({spot.Parking.Name}, mjesto {spot.Label}) čeka plaćanje {BsFormat.Money(reservation.TotalPrice)} do {LocalFormat(reservation.PaymentDeadline.Value)}.",
             cancellationToken);
 
         return reservation;
