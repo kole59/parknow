@@ -241,19 +241,39 @@ def tariff_for(pid, local_dt):
     return cands[0]
 
 
-def price(pid, start, hours):
+def price(pid, start, end):
+    """Mirrors ParkNow.Services.Pricing.PriceCalculator for whole-hour stays:
+    walks real elapsed hours (UTC), picks the tariff by local time and caps every 24-hour block."""
+    start_utc, end_utc = to_utc(start), to_utc(end)
+    real_hours = int((end_utc - start_utc).total_seconds() // 3600)
+    cap = PARKING_DAILY_MAX[pid]
     total = D(0)
     parts = {}
-    for k in range(hours):
-        t = tariff_for(pid, start + timedelta(hours=k))
-        total += t[7]
-        key = (t[1], t[7])
-        parts[key] = parts.get(key, 0) + 1
-    cap = PARKING_DAILY_MAX[pid]
-    if cap is not None and total > cap:
-        total = cap
-    summary = ", ".join(f"{n} {h} h × {str(r).replace('.', ',')} KM" for (n, r), h in parts.items())
-    return D(total), summary
+    caps = 0
+    for block_start in range(0, real_hours, 24):
+        block_total = D(0)
+        block_parts = {}
+        for k in range(block_start, min(block_start + 24, real_hours)):
+            local = (start_utc + timedelta(hours=k)).astimezone(TZ).replace(tzinfo=None)
+            t = tariff_for(pid, local)
+            block_total += t[7]
+            key = (t[1], t[7])
+            block_parts[key] = block_parts.get(key, 0) + 1
+        if cap is not None and block_total > cap:
+            total += cap
+            caps += 1
+        else:
+            total += block_total
+            for key, h in block_parts.items():
+                parts[key] = parts.get(key, 0) + h
+    items = [f"{n} {h} h × {fmt_km(r)} KM" for (n, r), h in parts.items()]
+    if caps:
+        items.append(f"Dnevni maksimum × {caps} ({fmt_km(cap)} KM)")
+    return D(total), ", ".join(items)
+
+
+def fmt_km(value):
+    return f"{D(value):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
 PARKING_DAILY_MAX = {p[0]: (D(parking_base_rate(p[0]) * 10) if p[0] != 20 else D(25)) for p in PARKINGS}
@@ -367,7 +387,7 @@ for i, r in enumerate(RES, start=1):
     created = r["start"] - timedelta(days=rng.randint(0, 9), hours=rng.randint(1, 10), minutes=rng.choice([0, 12, 25, 37, 48]))
     if created >= r["start"]:
         created = r["start"] - timedelta(hours=2)
-    base, summary = price(r["pid"], r["start"], r["hours"])
+    base, summary = price(r["pid"], r["start"], r["end"])
     sub = subscription_for(r["user"], r["pid"], r["start"])
     sub_disc = D(base * sub["disc"] / 100) if sub else D(0)
     promo = None
