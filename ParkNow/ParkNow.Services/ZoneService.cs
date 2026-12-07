@@ -45,11 +45,11 @@ public class ZoneService : BaseCRUDService<Zone, ZoneResponse, ZoneSearch, ZoneU
     {
         var ids = items.Select(i => i.Id).ToList();
         var parkings = await _dbContext.Parkings.Where(p => ids.Contains(p.ZoneId))
-            .GroupBy(p => p.ZoneId).ToDictionaryAsync(g => g.Key, g => g.Count(), cancellationToken);
+            .CountByAsync(p => p.ZoneId, cancellationToken);
         var tariffs = await _dbContext.Tariffs.Where(t => t.ZoneId != null && ids.Contains(t.ZoneId.Value))
-            .GroupBy(t => t.ZoneId!.Value).ToDictionaryAsync(g => g.Key, g => g.Count(), cancellationToken);
+            .CountByAsync(t => t.ZoneId!.Value, cancellationToken);
         var subscriptions = await _dbContext.Subscriptions.Where(s => s.ZoneId != null && ids.Contains(s.ZoneId.Value))
-            .GroupBy(s => s.ZoneId!.Value).ToDictionaryAsync(g => g.Key, g => g.Count(), cancellationToken);
+            .CountByAsync(s => s.ZoneId!.Value, cancellationToken);
 
         foreach (var item in items)
         {

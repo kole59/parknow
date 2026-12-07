@@ -46,7 +46,7 @@ public class ReservationStatusService
     {
         var ids = items.Select(i => i.Id).ToList();
         var used = await _dbContext.Reservations.Where(r => ids.Contains(r.StatusId))
-            .GroupBy(r => r.StatusId).ToDictionaryAsync(g => g.Key, g => g.Count(), cancellationToken);
+            .CountByAsync(r => r.StatusId, cancellationToken);
         var inAudit = await _dbContext.ReservationAuditLogs.Where(a => ids.Contains(a.ToStatusId))
             .Select(a => a.ToStatusId).Distinct().ToListAsync(cancellationToken);
 

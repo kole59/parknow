@@ -108,9 +108,17 @@ Ostali seed korisnici (npr. `amina.hodzic`, `lejla.kovacevic`) također imaju lo
 
 Gradovi, zone, tipovi vozila, statusi rezervacija i planovi pretplate imaju CRUD (`/Cities`, `/Zones`, `/VehicleTypes`, `/ReservationStatuses`, `/SubscriptionPlans`): čitanje za sve prijavljene korisnike, izmjene samo za administratora. Zapis koji koriste drugi podaci se ne može obrisati; odgovor nosi `canDelete` i `deleteBlockedReason` (npr. "Grad se ne može obrisati jer je vezan za 7 parkinga."). Statusi rezervacija su vezani za tok rezervacije, pa im se mijenjaju samo naziv i boja. Favoriti (`/Favorites`) pripadaju prijavljenom korisniku.
 
+## Parkinzi, cijene i vozila
+
+- `/Parkings`: pretraga po nazivu/adresi, gradu, zoni, tipu vozila, slobodnim mjestima za period, favoritima i dijelu mape (granice širine i dužine); odgovor nosi broj slobodnih mjesta, prosječnu ocjenu i da li je parking u favoritima. Admin uređuje parkinge, slike (`/Parkings/{id}/Images`, najviše 10 slika do 5 MB), mjesta (`/ParkingSpots`, `/ParkingSpots/Generate` pravi npr. C01..C10) i tarife (`/Tariffs`, preklapanja se odbijaju).
+- `GET /Parkings/{id}/AvailableSpots?from=&to=` i `GET /Parkings/{id}/PriceEstimate?from=&to=` daju slobodna mjesta i cijenu za period (najmanje 15 minuta, najviše 14 dana, do 90 dana unaprijed, unutar radnog vremena).
+- Cijena se računa po minuti, u lokalnom vremenu (Europe/Sarajevo). Prednost ima cijena događaja, pa tarifa parkinga, pa tarifa zone; praznikom važi vikend tarifa, a ako je nema osnovna cijena. Dnevni maksimum se primjenjuje na svaki blok od 24 sata. Pravila su pokrivena testovima u `ParkNow.Tests` (`dotnet test ParkNow/ParkNow.Tests`).
+- `/Vehicles`: vozila prijavljenog korisnika, registarska oznaka u formatu `A12-K-345`. Jedno vozilo je zadano; vozilo s historijom rezervacija se arhivira umjesto brisanja.
+- `GET /Geocoding/Search?query=` pretvara adresu u koordinate preko Nominatim servisa (`Geocoding__BaseUrl` i `Geocoding__UserAgent` u `.env`).
+
 ## Seed podaci
 
-Baza `230104` se kreira i puni pri prvom pokretanju API-ja (`InitialCreate` migracija):
+Baza `230104` se kreira i puni pri prvom pokretanju API-ja (migracije `InitialCreate` i `SeedPriceFix`):
 8 gradova, 18 zona, 20 parkinga sa slikama, 598 parking mjesta, tarife po zonama,
 12 korisnika, ~150 historijskih rezervacija sa audit logom, plaćanjima i povratima,
 recenzije, favoriti, pretplate, promo kodovi, događaji, obavijesti i notifikacije.

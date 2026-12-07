@@ -2,6 +2,7 @@ using Mapster;
 using ParkNow.Model.Requests;
 using ParkNow.Model.Responses;
 using ParkNow.Services.Database;
+using ParkNow.Services.Pricing;
 
 namespace ParkNow.Services.Mapping;
 
@@ -40,5 +41,26 @@ public static class MappingConfig
             .Map(d => d.ParkingName, s => s.Parking.Name)
             .Map(d => d.ParkingAddress, s => s.Parking.Address)
             .Map(d => d.CityName, s => s.Parking.City.Name);
+
+        // Parkings, spots, tariffs, vehicles
+        config.NewConfig<Parking, ParkingResponse>()
+            .Map(d => d.CityName, s => s.City.Name)
+            .Map(d => d.ZoneName, s => s.Zone.Name)
+            .Map(d => d.ZoneColorHex, s => s.Zone.ColorHex)
+            .Ignore(d => d.ImageIds);
+        config.NewConfig<ParkingSpot, ParkingSpotResponse>()
+            .Map(d => d.ParkingName, s => s.Parking.Name)
+            .Map(d => d.VehicleTypeName, s => s.VehicleType.Name);
+        config.NewConfig<Tariff, TariffResponse>()
+            .Map(d => d.ZoneName, s => s.Zone != null ? s.Zone.Name : null)
+            .Map(d => d.ParkingName, s => s.Parking != null ? s.Parking.Name : null)
+            .Map(d => d.CityId, s => s.Zone != null ? s.Zone.CityId : s.Parking != null ? s.Parking.CityId : 0)
+            .Map(d => d.CityName, s => s.Zone != null ? s.Zone.City.Name : s.Parking != null ? s.Parking.City.Name : string.Empty);
+        config.NewConfig<Vehicle, VehicleResponse>()
+            .Map(d => d.VehicleTypeName, s => s.VehicleType.Name);
+        config.NewConfig<VehicleUpsertRequest, Vehicle>()
+            .Ignore(d => d.UserId, d => d.IsActive);
+        config.NewConfig<ParkingSpotUpdateRequest, ParkingSpot>()
+            .Ignore(d => d.ParkingId);
     }
 }

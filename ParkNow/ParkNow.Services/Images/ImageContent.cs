@@ -8,20 +8,21 @@ namespace ParkNow.Services.Images;
 public static class ImageContent
 {
     public const int MaxSizeBytes = 2 * 1024 * 1024;
+    public const int MaxParkingImageBytes = 5 * 1024 * 1024;
 
     /// <summary>
     /// Returns the detected MIME type or throws <see cref="ClientException"/>.
     /// </summary>
-    public static string Validate(byte[] content)
+    public static string Validate(byte[] content, int maxSizeBytes = MaxSizeBytes)
     {
         if (content.Length == 0)
         {
             throw new ClientException("Slika je prazna.");
         }
 
-        if (content.Length > MaxSizeBytes)
+        if (content.Length > maxSizeBytes)
         {
-            throw new ClientException("Slika može imati najviše 2 MB.");
+            throw new ClientException($"Slika može imati najviše {maxSizeBytes / (1024 * 1024)} MB.");
         }
 
         return Detect(content) ?? throw new ClientException("Dozvoljene su samo JPEG, PNG i WebP slike.");
