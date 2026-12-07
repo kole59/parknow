@@ -336,7 +336,7 @@ public class ReservationService : BaseReadService<Reservation, ReservationRespon
         var due = await _dbContext.Reservations
             .Where(r => r.Status.Code == ReservationStatusCode.Confirmed && r.StartTime <= now && r.EndTime > now && r.EndTime <= limit)
             .Where(r => !_dbContext.Notifications.Any(n => n.ReservationId == r.Id && n.Type == NotificationType.ReservationEndingSoon))
-            .Select(r => new { r.Id, r.UserId, r.Code, r.EndTime, Parking = r.ParkingSpot.Parking.Name, Spot = r.ParkingSpot.Label })
+            .Select(r => new { r.Id, r.UserId, r.Code, r.EndTime, Parking = r.ParkingSpot.Parking.Name, Spot = r.ParkingSpot.Label, r.User.Email, r.User.FirstName })
             .ToListAsync(cancellationToken);
 
         foreach (var r in due)
@@ -356,6 +356,19 @@ public class ReservationService : BaseReadService<Reservation, ReservationRespon
         {
             await _dbContext.SaveChangesAsync(cancellationToken);
             await _realtime.FlushNotificationsAsync(cancellationToken);
+            foreach (var r in due)
+            {
+                await PublishSafeAsync(new ReservationEndingSoon
+                {
+                    ReservationId = r.Id,
+                    ReservationCode = r.Code,
+                    Email = r.Email,
+                    FirstName = r.FirstName,
+                    ParkingName = r.Parking,
+                    SpotLabel = r.Spot,
+                    EndTime = r.EndTime
+                }, cancellationToken);
+            }
         }
 
         return due.Count;
@@ -444,6 +457,7 @@ public class ReservationService : BaseReadService<Reservation, ReservationRespon
                     StartTime = r.StartTime,
                     EndTime = r.EndTime,
                     NewStatus = r.Status.Name,
+                    NewStatusCode = r.Status.Code,
                     TotalPrice = r.TotalPrice,
                     PaymentDeadline = r.PaymentDeadline,
                     Reason = _dbContext.ReservationAuditLogs.Where(a => a.ReservationId == r.Id).OrderByDescending(a => a.Id).Select(a => a.Reason).FirstOrDefault()
@@ -452,6 +466,7 @@ public class ReservationService : BaseReadService<Reservation, ReservationRespon
             message.OldStatus = oldStatus;
             message.Reason = reason ?? message.Reason;
             message.RefundAmount = refundAmount;
+            message.Expired = message.NewStatusCode == ReservationStatusCode.Cancelled && message.Reason == PendingReservationState.ExpiredReason;
             message.OccurredAt = DateTime.UtcNow;
             await _publisher.PublishAsync(message, cancellationToken);
         }
@@ -486,6 +501,18 @@ public class ReservationService : BaseReadService<Reservation, ReservationRespon
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogError(ex, "RefundIssued for reservation {Id} was not published", reservationId);
+        }
+    }
+
+    private async Task PublishSafeAsync<T>(T message, CancellationToken cancellationToken) where T : class
+    {
+        try
+        {
+            await _publisher.PublishAsync(message, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogError(ex, "{MessageType} was not published", typeof(T).Name);
         }
     }
 }

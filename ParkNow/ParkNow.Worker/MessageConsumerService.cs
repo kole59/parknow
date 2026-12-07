@@ -1,11 +1,17 @@
 using EasyNetQ;
+using Microsoft.Extensions.Options;
+using ParkNow.Model.Messages;
+using ParkNow.Worker.Email;
+using Polly;
+using Polly.Retry;
 
 namespace ParkNow.Worker;
 
 /// <summary>
 /// Long-running consumer for messages published by the API. Waits for the broker with
 /// exponential backoff so the container does not crash when RabbitMQ starts later.
-/// Message subscriptions are registered in <see cref="SubscribeAsync"/>.
+/// Each message becomes an e-mail; sending is retried 1 s → 2 s → 4 s → 8 s, and after the last failure the
+/// exception goes back to EasyNetQ, which moves the message to its error queue (nothing is silently dropped).
 /// </summary>
 public class MessageConsumerService : BackgroundService
 {
@@ -13,12 +19,34 @@ public class MessageConsumerService : BackgroundService
     private static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(30);
 
     private readonly IBus _bus;
+    private readonly IEmailSender _emailSender;
+    private readonly SmtpOptions _smtp;
     private readonly ILogger<MessageConsumerService> _logger;
+    private readonly ResiliencePipeline _retry;
+    private readonly List<IDisposable> _subscriptions = new();
 
-    public MessageConsumerService(IBus bus, ILogger<MessageConsumerService> logger)
+    public MessageConsumerService(IBus bus, IEmailSender emailSender, IOptions<SmtpOptions> smtp, ILogger<MessageConsumerService> logger)
     {
         _bus = bus;
+        _emailSender = emailSender;
+        _smtp = smtp.Value;
         _logger = logger;
+        _retry = new ResiliencePipelineBuilder()
+            .AddRetry(new RetryStrategyOptions
+            {
+                MaxRetryAttempts = 4,
+                Delay = TimeSpan.FromSeconds(1),
+                BackoffType = DelayBackoffType.Exponential,
+                UseJitter = false,
+                ShouldHandle = new PredicateBuilder().Handle<Exception>(ex => ex is not OperationCanceledException),
+                OnRetry = args =>
+                {
+                    _logger.LogWarning(args.Outcome.Exception, "Sending e-mail failed, retry {Attempt} in {Delay} s",
+                        args.AttemptNumber + 1, args.RetryDelay.TotalSeconds);
+                    return default;
+                }
+            })
+            .Build();
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -31,10 +59,40 @@ public class MessageConsumerService : BackgroundService
         await Task.Delay(Timeout.Infinite, stoppingToken);
     }
 
-    private Task SubscribeAsync(CancellationToken stoppingToken)
+    private async Task SubscribeAsync(CancellationToken stoppingToken)
     {
-        // Handlers for e-mail messages are added together with the messages (phase 8).
-        return Task.CompletedTask;
+        await SubscribeAsync<ReservationStatusChanged>(EmailTemplates.ReservationStatusChanged, stoppingToken);
+        await SubscribeAsync<PaymentSucceeded>(EmailTemplates.PaymentSucceeded, stoppingToken);
+        await SubscribeAsync<RefundIssued>(EmailTemplates.RefundIssued, stoppingToken);
+        await SubscribeAsync<ReservationEndingSoon>(EmailTemplates.ReservationEndingSoon, stoppingToken);
+        await SubscribeAsync<PasswordResetRequested>(EmailTemplates.PasswordResetRequested, stoppingToken);
+        await SubscribeAsync<ServerErrorOccurred>(m => EmailTemplates.ServerErrorOccurred(m, _smtp.AdminEmail), stoppingToken);
+    }
+
+    private async Task SubscribeAsync<T>(Func<T, EmailMessage?> template, CancellationToken stoppingToken) where T : class
+    {
+        var subscription = await _bus.PubSub.SubscribeAsync<T>(SubscriptionId, async (message, ct) =>
+        {
+            var email = template(message);
+            if (email == null)
+            {
+                return;
+            }
+
+            _logger.LogInformation("Handling {MessageType}: \"{Subject}\"", typeof(T).Name, email.Subject);
+            await _retry.ExecuteAsync(async token => await _emailSender.SendAsync(email, token), ct);
+        }, _ => { }, stoppingToken);
+        _subscriptions.Add(subscription);
+    }
+
+    public override void Dispose()
+    {
+        foreach (var subscription in _subscriptions)
+        {
+            subscription.Dispose();
+        }
+
+        base.Dispose();
     }
 
     private async Task WaitForBrokerAsync(CancellationToken stoppingToken)

@@ -63,6 +63,7 @@ docker compose up -d --build
 | Health check | http://localhost:5121/health |
 | RabbitMQ management | http://localhost:15672 (korisnik i lozinka iz `.env`) |
 | SQL Server | localhost,1435 (baza `230104`) |
+| Mailpit (e-mail inbox) | http://localhost:8025 |
 
 API pri startu sam kreira bazu `230104` i primjenjuje migracije.
 
@@ -145,6 +146,14 @@ Gradovi, zone, tipovi vozila, statusi rezervacija i planovi pretplate imaju CRUD
 - Događaji se šalju tek nakon uspješnog commita, pa poništena promjena (npr. odbijen povrat) nikad ne stigne do aplikacije.
 - `GET /Notifications` (samo vlastite, filter `isRead`), `GET /Notifications/UnreadCount`, `PUT /Notifications/{id}/MarkAsRead`, `PUT /Notifications/MarkAllAsRead`. Administratori u istom inboxu dobijaju povrate novca i neuspjela plaćanja.
 - Obavijesti (`/Announcements`, slika na `/Announcements/{id}/Image`): administrator objavljuje naslov, tekst, sliku i opcionalno grad; objava šalje notifikaciju korisnicima tog grada (ili svima). Mobilna aplikacija koristi `forCityId` za obavijesti svog grada i one za sve.
+
+## Worker i e-mail
+
+- `ParkNow.Worker` sluša RabbitMQ poruke i šalje e-mail preko SMTP-a (MailKit). Za razvoj i testiranje koristi se Mailpit kontejner: sve poslane poruke vide se na http://localhost:8025, nijedna ne ide na stvarne adrese.
+- Poruke: `PasswordResetRequested` (kod za reset lozinke), `ReservationStatusChanged` (kreirana, potvrđena, otkazana uz iznos povrata, istekla, završena uz poziv na recenziju), `ReservationEndingSoon` (podsjetnik 15 minuta prije kraja), `PaymentSucceeded`, `RefundIssued` i `ServerErrorOccurred` (administratoru, kad API vrati grešku 500).
+- E-mailovi su HTML na bosanskom, vrijeme je po Sarajevu, a iznosi u formatu `4,00 KM`.
+- Ako slanje ne uspije, Worker pokuša ponovo 4 puta (1, 2, 4 i 8 sekundi). Nakon toga poruka ide u EasyNetQ error red, pa se ništa ne izgubi bez traga.
+- Postavke su u `.env`: `Smtp__Host`, `Smtp__Port`, `Smtp__Username`, `Smtp__Password`, `Smtp__UseSsl`, `Smtp__FromAddress`, `Smtp__FromName`, `Smtp__AdminEmail`. U docker-compose host i port se prepisuju na `parknow-mailpit:1025`.
 
 ## Seed podaci
 
