@@ -73,3 +73,14 @@ public class EventUpsertRequestValidator : AbstractValidator<EventUpsertRequest>
             .InclusiveBetween(0, 100).When(x => x.SpecialHourlyRate.HasValue).WithMessage("Posebna satnica mora biti između 0 i 100 KM.");
     }
 }
+
+public class AnnouncementUpsertRequestValidator : AbstractValidator<AnnouncementUpsertRequest>
+{
+    public AnnouncementUpsertRequestValidator()
+    {
+        RuleFor(x => x.Title).RequiredName("Naslov", 100);
+        RuleFor(x => x.Content)
+            .Must(v => !string.IsNullOrWhiteSpace(v)).WithMessage("Tekst obavijesti je obavezan.")
+            .MaximumLength(4000).WithMessage("Tekst može imati najviše 4000 znakova.");
+    }
+}

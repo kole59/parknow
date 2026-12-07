@@ -15,6 +15,7 @@ using ParkNow.Model.SearchObjects;
 using ParkNow.Services.Database;
 using ParkNow.Services.Messaging;
 using ParkNow.Services.Options;
+using ParkNow.Services.Realtime;
 using ParkNow.Services.Reservations;
 using ParkNow.Services.ReservationStateMachine;
 
@@ -35,6 +36,7 @@ public class ReservationService : BaseReadService<Reservation, ReservationRespon
     private readonly IMessagePublisher _publisher;
     private readonly ReservationOptions _options;
     private readonly ILogger<ReservationService> _logger;
+    private readonly RealtimeDispatcher _realtime;
 
     public ReservationService(
         ParkNowDbContext dbContext,
@@ -47,9 +49,11 @@ public class ReservationService : BaseReadService<Reservation, ReservationRespon
         RefundPolicy refundPolicy,
         IMessagePublisher publisher,
         IOptions<ReservationOptions> options,
-        ILogger<ReservationService> logger)
+        ILogger<ReservationService> logger,
+        RealtimeDispatcher realtime)
         : base(dbContext, mapper)
     {
+        _realtime = realtime;
         _currentUser = currentUser;
         _states = states;
         _pricing = pricing;
@@ -351,6 +355,7 @@ public class ReservationService : BaseReadService<Reservation, ReservationRespon
         if (due.Count > 0)
         {
             await _dbContext.SaveChangesAsync(cancellationToken);
+            await _realtime.FlushNotificationsAsync(cancellationToken);
         }
 
         return due.Count;
@@ -381,6 +386,7 @@ public class ReservationService : BaseReadService<Reservation, ReservationRespon
             {
                 // One bad record must not stop the others; it is retried on the next run.
                 _logger.LogError(ex, "Lifecycle {Action} failed for reservation {Id}", action, id);
+                _dbContext.DiscardSavedNotifications();
             }
             finally
             {
@@ -417,9 +423,10 @@ public class ReservationService : BaseReadService<Reservation, ReservationRespon
         return false;
     }
 
-    /// <summary>After the commit: message for the Worker (e-mail). A broker failure is logged and never undoes the change.</summary>
+    /// <summary>After the commit: live events for the apps and a message for the Worker (e-mail). Failures are logged and never undo the change.</summary>
     private async Task PublishStatusChangedAsync(int reservationId, string? oldStatus, string? reason, decimal? refundAmount, CancellationToken cancellationToken)
     {
+        await _realtime.ReservationChangedAsync(reservationId, cancellationToken);
         try
         {
             var message = await _dbContext.Reservations.AsNoTracking()

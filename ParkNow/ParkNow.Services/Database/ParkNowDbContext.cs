@@ -54,11 +54,30 @@ public partial class ParkNowDbContext : DbContext
         SeedData(modelBuilder);
     }
 
-    public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+    private readonly List<Notification> _savedNotifications = new();
+
+    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         SetTimestamps();
-        return base.SaveChangesAsync(cancellationToken);
+        var added = ChangeTracker.Entries<Notification>().Where(e => e.State == EntityState.Added).Select(e => e.Entity).ToList();
+        var result = await base.SaveChangesAsync(cancellationToken);
+        _savedNotifications.AddRange(added);
+        return result;
     }
+
+    /// <summary>
+    /// Notifications saved since the last call. Services push them in real time after their transaction commits,
+    /// so a rolled-back change never reaches a client.
+    /// </summary>
+    public IReadOnlyList<Notification> TakeSavedNotifications()
+    {
+        var items = _savedNotifications.ToList();
+        _savedNotifications.Clear();
+        return items;
+    }
+
+    /// <summary>Forgets saved notifications after a failed transaction.</summary>
+    public void DiscardSavedNotifications() => _savedNotifications.Clear();
 
     private void SetTimestamps()
     {
