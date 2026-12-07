@@ -1,5 +1,6 @@
 # Builds the Android APK (mobile) and the Windows app (desktop).
-# On a pull request the builds only run as a check; on a tag v* they are attached to a GitHub Release.
+# On a pull request the builds only run as a check; when a GitHub Release is published (tag v*),
+# the APK and the Windows zip are attached to it.
 name: Build apps
 
 on:
@@ -7,9 +8,8 @@ on:
     paths:
       - 'ParkNow/UI/**'
       - '.github/workflows/build-apps.yml'
-  push:
-    tags:
-      - 'v*'
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
